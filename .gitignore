@@ -1,0 +1,7 @@
+*
+!.gitignore
+!*.sh
+!*.diff
+!*.patch
+!patches/
+!patches/*
