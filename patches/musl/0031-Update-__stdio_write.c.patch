@@ -1,0 +1,38 @@
+From 1e01f3651ca778853dc8b0a0e032a41a0627d398 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 2 Dec 2021 17:04:43 -0500
+Subject: [PATCH 31/72] Update __stdio_write.c
+
+---
+ src/stdio/__stdio_write.c | 8 --------
+ 1 file changed, 8 deletions(-)
+
+diff --git a/src/stdio/__stdio_write.c b/src/stdio/__stdio_write.c
+index c7341bab..371ab3fb 100644
+--- a/src/stdio/__stdio_write.c
++++ b/src/stdio/__stdio_write.c
+@@ -1,12 +1,6 @@
+ #include "stdio_impl.h"
+ #include <sys/uio.h>
+ 
+-#ifdef PS4
+-
+-ssize_t _writev(int fd, const struct iovec* iov, int iovcnt);
+-
+-#else
+-
+ static ssize_t _writev(int fd, const struct iovec* iov, int iovcnt)
+ {
+ 	ssize_t total, i;
+@@ -28,8 +22,6 @@ static ssize_t _writev(int fd, const struct iovec* iov, int iovcnt)
+ 	return total;
+ }
+ 
+-#endif
+-
+ size_t __stdio_write(FILE *f, const unsigned char *buf, size_t len)
+ {
+ 	struct iovec iovs[2] = {
+-- 
+2.52.0
+

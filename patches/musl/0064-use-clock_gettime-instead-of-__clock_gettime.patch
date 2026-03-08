@@ -1,0 +1,28 @@
+From c81c22771ae533ac6dcc0a40e169bb019eefa6bf Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
+Date: Sun, 30 Jan 2022 16:45:16 +0100
+Subject: [PATCH 64/72] use clock_gettime instead of __clock_gettime
+
+---
+ src/temp/__randname.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/temp/__randname.c b/src/temp/__randname.c
+index 2bce37a0..2d715c4d 100644
+--- a/src/temp/__randname.c
++++ b/src/temp/__randname.c
+@@ -9,7 +9,11 @@ char *__randname(char *template)
+ 	struct timespec ts;
+ 	unsigned long r;
+ 
++#ifndef PS4
+ 	__clock_gettime(CLOCK_REALTIME, &ts);
++#else
++	clock_gettime(CLOCK_REALTIME, &ts);
++#endif
+ 	r = ts.tv_nsec*65537 ^ (uintptr_t)&ts / 16 + (uintptr_t)template;
+ 	for (i=0; i<6; i++, r>>=5)
+ 		template[i] = 'A'+(r&15)+(r&16)*2;
+-- 
+2.52.0
+

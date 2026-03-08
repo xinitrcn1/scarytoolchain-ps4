@@ -1,0 +1,41 @@
+From 8b135234f7347bc0844fe5fa726c4c3c6421d488 Mon Sep 17 00:00:00 2001
+From: kiwipuppeh <kiwidoggie@users.noreply.github.com>
+Date: Mon, 6 Oct 2025 09:49:21 -0400
+Subject: [PATCH 70/72] Update musl.yml
+
+---
+ .github/workflows/musl.yml | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/.github/workflows/musl.yml b/.github/workflows/musl.yml
+index f8fc6d6c..74e7eadd 100644
+--- a/.github/workflows/musl.yml
++++ b/.github/workflows/musl.yml
+@@ -14,7 +14,7 @@ jobs:
+         echo "llvm_path=$RUNNER_TOOL_CACHE/llvm-$ver" >> $GITHUB_ENV
+ 
+     - name: Checkout musl
+-      uses: actions/checkout@v3
++      uses: actions/checkout@v5
+ 
+     - name: Cache LLVM and Clang (${{ env.llvm_ver }})
+       id: cache-llvm
+@@ -49,13 +49,13 @@ jobs:
+       run: tar -cvzf musl.tar.gz lib/* include/*
+ 
+     - name: Upload musl
+-      uses: actions/upload-artifact@v3
++      uses: actions/upload-artifact@v4
+       with:
+         name: musl.tar.gz
+         path: ps4/musl.tar.gz
+ 
+     - name: Upload musl zip
+-      uses: actions/upload-artifact@v3
++      uses: actions/upload-artifact@v4
+       with:
+         name: musl
+         path: |
+-- 
+2.52.0
+

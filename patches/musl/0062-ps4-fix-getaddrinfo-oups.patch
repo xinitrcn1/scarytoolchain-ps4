@@ -1,0 +1,25 @@
+From 1d8ffc741e3368165106a5d2a57ca312ddf4515b Mon Sep 17 00:00:00 2001
+From: cpasjuste <cpasjuste@gmail.com>
+Date: Sun, 23 Jan 2022 18:23:05 +0100
+Subject: [PATCH 62/72] ps4: fix getaddrinfo (oups)
+
+---
+ src/network/res_msend.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/network/res_msend.c b/src/network/res_msend.c
+index 239db982..02182fb7 100644
+--- a/src/network/res_msend.c
++++ b/src/network/res_msend.c
+@@ -15,7 +15,7 @@
+ #include "lookup.h"
+ 
+ #if PS4
+-#include <fnctl.h>
++#include <fcntl.h>
+ #endif
+ 
+ static void cleanup(void *p)
+-- 
+2.52.0
+

@@ -1,0 +1,80 @@
+From a891d07fdc6dbfea43ffc247a460cdf74ef61916 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Mon, 13 Dec 2021 22:10:14 -0500
+Subject: [PATCH 45/72] Create release-stable.yml
+
+---
+ .github/workflows/release-stable.yml | 61 ++++++++++++++++++++++++++++
+ 1 file changed, 61 insertions(+)
+ create mode 100644 .github/workflows/release-stable.yml
+
+diff --git a/.github/workflows/release-stable.yml b/.github/workflows/release-stable.yml
+new file mode 100644
+index 00000000..ae31d498
+--- /dev/null
++++ b/.github/workflows/release-stable.yml
+@@ -0,0 +1,61 @@
++name: Create Stable Release
++
++on:
++  push:
++    # Sequence of patterns matched against refs/tags
++    tags:
++      - 'v*' # Push events to matching v*, i.e. v1.0, v20.15.10
++
++jobs:
++  build:
++
++    runs-on: ubuntu-latest
++
++    steps:
++    - uses: actions/checkout@v2
++
++    - name: Set up environment
++      run: |
++        mkdir ps4
++    - name: Configure
++      run: ./configure --target=x86_64-scei-ps4 --disable-shared CC="clang" CFLAGS="-fPIC -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1" --prefix=./ps4
++
++    - name: Build
++      run: make
++
++    - name: Install
++      run: make install
++    
++    - name: Create tarball
++      run: |
++        cd ps4
++        tar -cvzf musl.tar.gz lib/* include/*
++    - name: Upload musl
++      uses: actions/upload-artifact@v2
++      with:
++        name: musl.tar.gz
++        path: ps4/musl.tar.gz
++        
++    - name: Create Release
++      id: create_release
++      uses: actions/create-release@v1
++      env:
++        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # This token is provided by Actions
++      with:
++        tag_name: ${{ github.ref }}
++        release_name: Release ${{ github.ref }}
++        body: |
++          Automated build.
++        draft: false
++        prerelease: false
++
++    - name: Upload Release Asset
++      id: upload-release-asset
++      uses: actions/upload-release-asset@v1
++      env:
++        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # This token is provided by Actions
++      with:
++        upload_url: ${{ steps.create_release.outputs.upload_url }}
++        asset_path: ps4/musl.tar.gz
++        asset_name: musl.tar.gz
++        asset_content_type: application/gzip
+-- 
+2.52.0
+

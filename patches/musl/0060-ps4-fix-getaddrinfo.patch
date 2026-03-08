@@ -1,0 +1,54 @@
+From 0df9d221faf3da54791ffe7d48968302c9869a87 Mon Sep 17 00:00:00 2001
+From: cpasjuste <cpasjuste@gmail.com>
+Date: Sun, 23 Jan 2022 18:16:55 +0100
+Subject: [PATCH 60/72] ps4: fix getaddrinfo
+
+---
+ src/network/res_msend.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/src/network/res_msend.c b/src/network/res_msend.c
+index 34dfb734..e90c7454 100644
+--- a/src/network/res_msend.c
++++ b/src/network/res_msend.c
+@@ -48,6 +48,9 @@ int __res_msend_rc(int nqueries, const unsigned char *const *queries,
+ 	int cs;
+ 	struct pollfd pfd;
+ 	unsigned long t0, t1, t2;
++#if PS4
++	int flags;
++#endif
+ 
+ 	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &cs);
+ 
+@@ -72,11 +75,27 @@ int __res_msend_rc(int nqueries, const unsigned char *const *queries,
+ 
+ 	/* Get local address and open/bind a socket */
+ 	sa.sin.sin_family = family;
++#if PS4
++	fd = socket(family, SOCK_DGRAM, 0);
++	flags = fcntl(fd, F_GETFL, 0);
++	if(fcntl(fd, F_SETFL, flags | O_CLOEXEC | O_NONBLOCK) < 0) {
++		return -1;
++	}
++#else
+ 	fd = socket(family, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0);
++#endif
+ 
+ 	/* Handle case where system lacks IPv6 support */
+ 	if (fd < 0 && family == AF_INET6 && errno == EAFNOSUPPORT) {
++#if PS4
++		fd = socket(AF_INET, SOCK_DGRAM, 0);
++		flags = fcntl(fd, F_GETFL, 0);
++		if(fcntl(fd, F_SETFL, flags | O_CLOEXEC | O_NONBLOCK) < 0) {
++			return -1;
++		}
++#else
+ 		fd = socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0);
++#endif
+ 		family = AF_INET;
+ 	}
+ 	if (fd < 0 || bind(fd, (void *)&sa, sl) < 0) {
+-- 
+2.52.0
+

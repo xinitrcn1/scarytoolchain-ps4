@@ -1,0 +1,68 @@
+From d0354203f0d2068e98e0e575a65a6a3047ba447c Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Mon, 28 Sep 2020 21:23:57 +0300
+Subject: [PATCH 20/72] Use BSD-style pthread_cleanup_{push,pop}
+
+These are likely compatible with Sony's pthreads. Not tested.
+---
+ include/pthread.h | 34 +++++++++++++++++++++++++++++++---
+ 1 file changed, 31 insertions(+), 3 deletions(-)
+
+diff --git a/include/pthread.h b/include/pthread.h
+index dd96ecdb..55d74ef8 100644
+--- a/include/pthread.h
++++ b/include/pthread.h
+@@ -203,19 +203,47 @@ int pthread_setconcurrency(int);
+ 
+ int pthread_getcpuclockid(pthread_t, clockid_t *);
+ 
+-struct __ptcb {
++/*struct __ptcb {
+ 	void (*__f)(void *);
+ 	void *__x;
+ 	struct __ptcb *__next;
+ };
+ 
+-void pthread_cleanup_push(void (*)(void *), void *);
+-void pthread_cleanup_pop(int);
++void _pthread_cleanup_push(struct __ptcb *, void (*)(void *), void *);
++void _pthread_cleanup_pop(struct __ptcb *, int);
++
++#define pthread_cleanup_push(f, x) do { struct __ptcb __cb; _pthread_cleanup_push(&__cb, f, x);
++#define pthread_cleanup_pop(r) _pthread_cleanup_pop(&__cb, (r)); } while(0)
++*/
++
++struct _pthread_cleanup_info {
++	unsigned long pthread_cleanup_pad[8];
++};
++
++void		__pthread_cleanup_push_imp(void (*)(void *), void *,
++			struct _pthread_cleanup_info *);
++void		__pthread_cleanup_pop_imp(int);
++
++#define		pthread_cleanup_push(cleanup_routine, cleanup_arg)		\
++		{								\
++			struct _pthread_cleanup_info __cleanup_info__;		\
++			__pthread_cleanup_push_imp(cleanup_routine, cleanup_arg,\
++				&__cleanup_info__);				\
++			{
++
++#define		pthread_cleanup_pop(execute)					\
++			;							\
++			}							\
++			__pthread_cleanup_pop_imp(execute);			\
++		}
+ 
+ #ifdef _GNU_SOURCE
+ struct cpu_set_t;
+ int pthread_getaffinity_np(pthread_t, size_t, struct cpu_set_t *);
+ int pthread_setaffinity_np(pthread_t, size_t, const struct cpu_set_t *);
++#ifdef PS4
++#define pthread_getattr_np pthread_attr_get_np
++#endif
+ int pthread_getattr_np(pthread_t, pthread_attr_t *);
+ int pthread_setname_np(pthread_t, const char *);
+ int pthread_getattr_default_np(pthread_attr_t *);
+-- 
+2.52.0
+

@@ -1,0 +1,189 @@
+From 0a6e42eea89109bf252e960aa44c032a16f129e2 Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Mon, 28 Sep 2020 21:26:18 +0300
+Subject: [PATCH 12/72] Store current locale in a TLS variable
+
+Musl was storing the current locale for a thread in a field of `struct pthread*`. As we don't control the layout of `struct pthread*` on PS4, it has to be stored in a different place.
+---
+ arch/ps4/crt_arch.h                  |  9 +++++++++
+ src/env/__init_tls.c                 |  2 ++
+ src/internal/locale_impl.h           | 10 +++++++++-
+ src/internal/pthread_impl.h          |  6 ++++++
+ src/locale/uselocale.c               |  5 ++---
+ src/thread/ps4/musl_current_locale.c |  3 +++
+ 6 files changed, 31 insertions(+), 4 deletions(-)
+ create mode 100644 src/thread/ps4/musl_current_locale.c
+
+diff --git a/arch/ps4/crt_arch.h b/arch/ps4/crt_arch.h
+index 84ea318b..a399fa46 100644
+--- a/arch/ps4/crt_arch.h
++++ b/arch/ps4/crt_arch.h
+@@ -25,6 +25,7 @@ START ": \n"
+ "mov r11d, eax \n"
+ "mov edi, r11d \n"
+ "call exit \n"
++".att_syntax prefix \n"
+ );*/
+ 
+ // sceLibcParam
+@@ -53,6 +54,7 @@ __asm__(
+ "	.quad 	0 \n"
+ "	.quad	0 \n"
+ "	.quad 	0 \n"
++".att_syntax prefix \n"
+ );
+ 
+ // sceKernelMemParam
+@@ -68,6 +70,7 @@ __asm__(
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
++".att_syntax prefix \n"
+ );
+ 
+ // sceKernelFsParam
+@@ -79,6 +82,7 @@ __asm__(
+ 	// size
+ "	.quad 	0x10 \n"
+ "	.quad 	0 \n"
++".att_syntax prefix \n"
+ );
+ 
+ // sceLibcMallocReplace
+@@ -102,6 +106,7 @@ __asm__(
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
++".att_syntax prefix \n"
+ );
+ 
+ // sceLibcNewReplace
+@@ -125,6 +130,7 @@ __asm__(
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
++".att_syntax prefix \n"
+ );
+ 
+ // sceLibcMallocReplaceForTls
+@@ -141,6 +147,7 @@ __asm__(
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
+ "	.quad 	0 \n"
++".att_syntax prefix \n"
+ );
+ 
+ // sce_process_param
+@@ -164,6 +171,7 @@ __asm__(
+ "	.quad 	_sceLibcParam \n"
+ "	.quad 	_sceKernelMemParam \n"
+ "	.quad 	_sceKernelFsParam \n"
++".att_syntax prefix \n"
+ );
+ 
+ // data globals
+@@ -183,5 +191,6 @@ __asm__(
+ "	.quad 	0 \n"
+ "_sceLibc: \n"
+ "	.quad 	0 \n"
++".att_syntax prefix \n"
+ );
+ 
+diff --git a/src/env/__init_tls.c b/src/env/__init_tls.c
+index 772baba3..aed54c94 100644
+--- a/src/env/__init_tls.c
++++ b/src/env/__init_tls.c
+@@ -13,6 +13,7 @@ volatile int __thread_list_lock;
+ 
+ int __init_tp(void *p)
+ {
++#ifndef PS4
+ 	pthread_t td = p;
+ 	td->self = td;
+ 	int r = __set_thread_area(TP_ADJ(p));
+@@ -24,6 +25,7 @@ int __init_tp(void *p)
+ 	td->robust_list.head = &td->robust_list.head;
+ 	td->sysinfo = __sysinfo;
+ 	td->next = td->prev = td;
++#endif
+ 	return 0;
+ }
+ 
+diff --git a/src/internal/locale_impl.h b/src/internal/locale_impl.h
+index 741a71c4..f12f8dd3 100644
+--- a/src/internal/locale_impl.h
++++ b/src/internal/locale_impl.h
+@@ -35,9 +35,17 @@ hidden char *__gettextdomain(void);
+ #define C_LOCALE ((locale_t)&__c_locale)
+ #define UTF8_LOCALE ((locale_t)&__c_dot_utf8_locale)
+ 
++#ifndef PS4
+ #define CURRENT_LOCALE (__pthread_self()->locale)
++#else
++#define CURRENT_LOCALE (*({\
++    if(!__musl_current_locale)\
++        __musl_current_locale = &libc.global_locale;\
++    &__musl_current_locale;\
++}))
++#endif
+ 
+-#define CURRENT_UTF8 (!!__pthread_self()->locale->cat[LC_CTYPE])
++#define CURRENT_UTF8 (!!CURRENT_LOCALE->cat[LC_CTYPE])
+ 
+ #undef MB_CUR_MAX
+ #define MB_CUR_MAX (CURRENT_UTF8 ? 4 : 1)
+diff --git a/src/internal/pthread_impl.h b/src/internal/pthread_impl.h
+index c3839648..6ee989ea 100644
+--- a/src/internal/pthread_impl.h
++++ b/src/internal/pthread_impl.h
+@@ -44,7 +44,9 @@ struct pthread {
+ 		volatile void *volatile pending;
+ 	} robust_list;
+ 	volatile int timer_id;
++#ifndef PS4
+ 	locale_t locale;
++#endif
+ 	volatile int killlock[1];
+ 	char *dlerror_buf;
+ 	void *stdio_locks;
+@@ -55,6 +57,10 @@ struct pthread {
+ 	uintptr_t *dtv_copy;
+ };
+ 
++#ifdef PS4
++extern __thread locale_t __musl_current_locale;
++#endif
++
+ enum {
+ 	DT_EXITING = 0,
+ 	DT_JOINABLE,
+diff --git a/src/locale/uselocale.c b/src/locale/uselocale.c
+index 0fc5ecbc..b415ab55 100644
+--- a/src/locale/uselocale.c
++++ b/src/locale/uselocale.c
+@@ -4,11 +4,10 @@
+ 
+ locale_t __uselocale(locale_t new)
+ {
+-	pthread_t self = __pthread_self();
+-	locale_t old = self->locale;
++	locale_t old = CURRENT_LOCALE;
+ 	locale_t global = &libc.global_locale;
+ 
+-	if (new) self->locale = new == LC_GLOBAL_LOCALE ? global : new;
++	if (new) CURRENT_LOCALE = new == LC_GLOBAL_LOCALE ? global : new;
+ 
+ 	return old == global ? LC_GLOBAL_LOCALE : old;
+ }
+diff --git a/src/thread/ps4/musl_current_locale.c b/src/thread/ps4/musl_current_locale.c
+new file mode 100644
+index 00000000..081bcc0d
+--- /dev/null
++++ b/src/thread/ps4/musl_current_locale.c
+@@ -0,0 +1,3 @@
++#include "locale_impl.h"
++
++__thread locale_t __musl_current_locale;
+-- 
+2.52.0
+

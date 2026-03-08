@@ -1,0 +1,78 @@
+From fde051193cb382a87c3d6deb297ae139aa82f907 Mon Sep 17 00:00:00 2001
+From: SpecterDev <cryptogenicdev@gmail.com>
+Date: Wed, 15 Dec 2021 02:17:52 -0500
+Subject: [PATCH 50/72] Fix various bugs
+
+---
+ include/pthread.h    |  8 ++------
+ include/sys/socket.h | 10 +++++++---
+ 2 files changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/include/pthread.h b/include/pthread.h
+index b9e6f30d..43d23d36 100644
+--- a/include/pthread.h
++++ b/include/pthread.h
+@@ -213,16 +213,12 @@ void		__pthread_cleanup_push_imp(void (*)(void *), void *,
+ void		__pthread_cleanup_pop_imp(int);
+ 
+ #define		pthread_cleanup_push(cleanup_routine, cleanup_arg)		\
+-		{								\
+ 			struct _pthread_cleanup_info __cleanup_info__;		\
+ 			__pthread_cleanup_push_imp(cleanup_routine, cleanup_arg,\
+-				&__cleanup_info__);				\
+-			{
++				&__cleanup_info__);
+ 
+ #define		pthread_cleanup_pop(execute)					\
+-			}							\
+-			__pthread_cleanup_pop_imp(execute);			\
+-		}
++			__pthread_cleanup_pop_imp(execute);
+ 
+ #ifdef _GNU_SOURCE
+ struct cpu_set_t;
+diff --git a/include/sys/socket.h b/include/sys/socket.h
+index 777b1595..a71c3aa1 100644
+--- a/include/sys/socket.h
++++ b/include/sys/socket.h
+@@ -97,6 +97,8 @@ struct linger {
+ #endif
+ 
+ #define PF_UNSPEC       0
++#define PF_NETLINK      PF_UNSPEC
++#define PF_PACKET       PF_UNSPEC
+ #define PF_LOCAL        1
+ #define PF_UNIX         PF_LOCAL
+ #define PF_FILE         PF_LOCAL
+@@ -131,7 +133,7 @@ struct linger {
+ #define PF_INET6        28
+ #define PF_NATM         29
+ #define PF_ATM          30
+-#define AF_HDRCMPLT     31
++#define PF_HDRCMPLT     31
+ #define PF_NETGRAPH     32
+ #define PF_SLOW         33
+ #define PF_SCLUSTER     34
+@@ -143,6 +145,8 @@ struct linger {
+ #define PF_MAX          42
+ 
+ #define AF_UNSPEC       PF_UNSPEC
++#define AF_NETLINK      PF_NETLINK
++#define AF_PACKET       PF_PACKET
+ #define AF_LOCAL        PF_LOCAL
+ #define AF_UNIX         PF_UNIX
+ #define AF_FILE         PF_FILE
+@@ -328,8 +332,8 @@ struct linger {
+ #define SCM_CREDENTIALS 0x02
+ 
+ struct sockaddr {
+-	uint8_t sa_len;
+-	uint8_t sa_family;
++	unsigned char sa_len;
++	unsigned char sa_family;
+ 	char sa_data[14];
+ };
+ 
+-- 
+2.52.0
+

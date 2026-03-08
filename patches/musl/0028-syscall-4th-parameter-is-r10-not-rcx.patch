@@ -1,0 +1,44 @@
+From e9f04de3ad6b506096220ac1fc4abe999d498634 Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Wed, 21 Jul 2021 22:19:47 +0300
+Subject: [PATCH 28/72] syscall: 4th parameter is r10, not rcx
+
+---
+ src/conf/sysconf.c | 7 +++++++
+ src/misc/syscall.c | 2 +-
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/src/conf/sysconf.c b/src/conf/sysconf.c
+index f9d146c1..e9ad8e29 100644
+--- a/src/conf/sysconf.c
++++ b/src/conf/sysconf.c
+@@ -209,6 +209,13 @@ long sysconf(int name)
+ 			for (; set[i]; set[i]&=set[i]-1, cnt++);
+ 		return cnt;
+ 	case JT_PHYS_PAGES & 255:
++#ifdef PS4
++	{
++		size_t sceKernelGetDirectMemorySize(void);
++		size_t sz = sceKernelGetDirectMemorySize();
++		return sz >> 14;
++	}
++#endif
+ 	case JT_AVPHYS_PAGES & 255: ;
+ 		unsigned long long mem;
+ 		struct sysinfo si;
+diff --git a/src/misc/syscall.c b/src/misc/syscall.c
+index af8a37cc..3542f4d8 100644
+--- a/src/misc/syscall.c
++++ b/src/misc/syscall.c
+@@ -17,7 +17,7 @@ __attribute__((naked)) long syscall(long n, ...)
+        "mov rdi, rsi\n"
+        "mov rsi, rdx\n"
+        "mov rdx, rcx\n"
+-       "mov rcx, r8\n"
++       "mov r10, r8\n"
+        "mov r8, r9\n"
+        "mov r9, [rsp+8]\n"
+        "syscall\n"
+-- 
+2.52.0
+

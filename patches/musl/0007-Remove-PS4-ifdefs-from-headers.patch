@@ -1,0 +1,57 @@
+From f5b911aa5ff79fcd7c0bf8aaa6804f29972a0d66 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Sat, 1 Aug 2020 17:03:33 -0700
+Subject: [PATCH 07/72] Remove PS4 ifdefs from headers
+
+---
+ include/netinet/in.h | 9 ---------
+ include/sys/socket.h | 6 +-----
+ 2 files changed, 1 insertion(+), 14 deletions(-)
+
+diff --git a/include/netinet/in.h b/include/netinet/in.h
+index 4f556074..24de2092 100644
+--- a/include/netinet/in.h
++++ b/include/netinet/in.h
+@@ -13,7 +13,6 @@ typedef uint16_t in_port_t;
+ typedef uint32_t in_addr_t;
+ struct in_addr { in_addr_t s_addr; };
+ 
+-#ifdef PS4
+ struct sockaddr_in {
+ 	uint8_t sin_len;
+ 	sa_family_t sin_family;
+@@ -21,14 +20,6 @@ struct sockaddr_in {
+ 	struct in_addr sin_addr;
+ 	uint8_t sin_zero[8];
+ };
+-#else
+-struct sockaddr_in {
+-	sa_family_t sin_family;
+-	in_port_t sin_port;
+-	struct in_addr sin_addr;
+-	uint8_t sin_zero[8];
+-};
+-#endif
+ 
+ struct in6_addr {
+ 	union {
+diff --git a/include/sys/socket.h b/include/sys/socket.h
+index 56c8e40d..9543c5f9 100644
+--- a/include/sys/socket.h
++++ b/include/sys/socket.h
+@@ -108,11 +108,7 @@ struct linger {
+ #define PF_BRIDGE       7
+ #define PF_ATMPVC       8
+ #define PF_X25          9
+-#ifdef PS4
+-#define PF_INET6        28
+-#else
+-#define PF_INET6        10
+-#endif
++#define PF_INET6        28 // PS4
+ #define PF_ROSE         11
+ #define PF_DECnet       12
+ #define PF_NETBEUI      13
+-- 
+2.52.0
+

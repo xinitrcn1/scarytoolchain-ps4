@@ -1,0 +1,36 @@
+From eb7e3041b3d1f17eda649f0eb8e04ed547272d5b Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Sat, 25 Dec 2021 20:16:18 +0300
+Subject: [PATCH 56/72] Fix CRT for proper argv parsing
+
+---
+ arch/ps4/crt_arch.h | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/arch/ps4/crt_arch.h b/arch/ps4/crt_arch.h
+index a399fa46..63aa1e9c 100644
+--- a/arch/ps4/crt_arch.h
++++ b/arch/ps4/crt_arch.h
+@@ -1,4 +1,4 @@
+-__asm__(
++/*__asm__(
+ ".text \n"
+ ".global " START " \n"
+ START ": \n"
+@@ -9,6 +9,13 @@ START ": \n"
+ "	lea _DYNAMIC(%rip),%rsi \n"
+ "	andq $-16,%rsp \n"
+ "	call " START "_ps4_c \n"
++);*/
++
++__asm__(
++".text \n"
++".global " START " \n"
++START ": \n"
++"   jmp " START "_ps4_c \n"
+ );
+ 
+ /*__asm__(
+-- 
+2.52.0
+

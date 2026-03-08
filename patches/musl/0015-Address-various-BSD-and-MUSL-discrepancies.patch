@@ -1,0 +1,715 @@
+From ceebc8cf05936f8f69cbf82c7c1c5c4ac1b1d988 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 8 Oct 2020 00:30:25 -0700
+Subject: [PATCH 15/72] Address various BSD and MUSL discrepancies
+
+---
+ arch/ps4/bits/dirent.h     |  11 ++++
+ arch/ps4/bits/fcntl.h      |  58 ++++++++---------
+ arch/ps4/bits/ioctl.h      | 127 +++++++++++++++++++++++++++++++++++++
+ arch/ps4/bits/limits.h     |   2 +-
+ arch/ps4/bits/stat.h       |  22 ++++---
+ arch/ps4/bits/statfs.h     |  29 +++++++++
+ src/dirent/readdir.c       |   2 +-
+ src/misc/ioctl.c           |   8 ++-
+ src/misc/login_tty.c       |   7 ++
+ src/misc/openpty.c         |   8 +++
+ src/misc/pty.c             |  12 ++++
+ src/network/sockatmark.c   |   8 +++
+ src/stat/statvfs.c         |   7 ++
+ src/stdio/__fdopen.c       |   4 ++
+ src/stdio/__stdout_write.c |   4 ++
+ src/termios/tcdrain.c      |   4 ++
+ src/termios/tcflow.c       |   4 ++
+ src/termios/tcflush.c      |   4 ++
+ src/termios/tcgetattr.c    |   4 ++
+ src/termios/tcgetsid.c     |   4 ++
+ src/termios/tcsendbreak.c  |   4 ++
+ src/termios/tcsetattr.c    |   4 ++
+ src/unistd/isatty.c        |   4 ++
+ src/unistd/tcgetpgrp.c     |   4 ++
+ src/unistd/tcsetpgrp.c     |   4 ++
+ 25 files changed, 307 insertions(+), 42 deletions(-)
+ create mode 100644 arch/ps4/bits/dirent.h
+ create mode 100644 arch/ps4/bits/ioctl.h
+ create mode 100644 arch/ps4/bits/statfs.h
+
+diff --git a/arch/ps4/bits/dirent.h b/arch/ps4/bits/dirent.h
+new file mode 100644
+index 00000000..74591e1f
+--- /dev/null
++++ b/arch/ps4/bits/dirent.h
+@@ -0,0 +1,11 @@
++#define _DIRENT_HAVE_D_RECLEN
++#define _DIRENT_HAVE_D_OFF
++#define _DIRENT_HAVE_D_TYPE
++
++struct dirent {
++	unsigned int    d_fileno;
++	unsigned short  d_reclen;
++	unsigned char   d_type;
++	unsigned char   d_namlen;
++	char d_name[256];
++};
+diff --git a/arch/ps4/bits/fcntl.h b/arch/ps4/bits/fcntl.h
+index 556ee7f6..e7bed748 100644
+--- a/arch/ps4/bits/fcntl.h
++++ b/arch/ps4/bits/fcntl.h
+@@ -1,38 +1,38 @@
+-#define O_CREAT        01000
+-#define O_EXCL         04000
+-#define O_NOCTTY       0100000
+-#define O_TRUNC       02000
+-#define O_APPEND      010
+-#define O_NONBLOCK    04
+-#define O_DSYNC      0 // missing in freebsd headers
+-#define O_SYNC     0200
+-#define O_RSYNC    0 // missing in freebsd headers
+-#define O_DIRECTORY 0400000
+-#define O_NOFOLLOW  0400
+-#define O_CLOEXEC  04000000
++#define O_CREAT         01000
++#define O_EXCL          04000
++#define O_NOCTTY        0100000
++#define O_TRUNC         02000
++#define O_APPEND        010
++#define O_NONBLOCK      04
++#define O_DSYNC         0           // missing in freebsd headers
++#define O_SYNC          0200
++#define O_RSYNC         0           // missing in freebsd headers
++#define O_DIRECTORY     0400000
++#define O_NOFOLLOW      0400
++#define O_CLOEXEC       04000000
+ 
+-#define O_ASYNC      0100
+-#define O_DIRECT     0200000
+-#define O_LARGEFILE       0
+-#define O_NOATIME  0 // missing in freebsd headers
+-#define O_PATH    0 // missing in freebsd headers
+-#define O_TMPFILE 0 // missing in freebsd headers
+-#define O_NDELAY O_NONBLOCK
++#define O_ASYNC         0100
++#define O_DIRECT        0200000
++#define O_LARGEFILE     0
++#define O_NOATIME       0           // missing in freebsd headers
++#define O_PATH          0           // missing in freebsd headers
++#define O_TMPFILE       0           // missing in freebsd headers
++#define O_NDELAY        O_NONBLOCK
+ 
+-#define F_DUPFD  0
+-#define F_GETFD  1
+-#define F_SETFD  2
+-#define F_GETFL  3
+-#define F_SETFL  4
++#define F_DUPFD         0
++#define F_GETFD         1
++#define F_SETFD         2
++#define F_GETFL         3
++#define F_SETFL         4
+ 
+-#define F_SETOWN 6
+-#define F_GETOWN 5
++#define F_SETOWN        6
++#define F_GETOWN        5
+ //F_SETSIG is linux-specific
+ //F_GETSIG is linux-specific
+ 
+-#define F_GETLK 11
+-#define F_SETLK 12
+-#define F_SETLKW 13
++#define F_GETLK         11
++#define F_SETLK         12
++#define F_SETLKW        13
+ 
+ //F_SETOWN_EX is linux-specific
+ //F_GETOWN_EX is linux-specific
+diff --git a/arch/ps4/bits/ioctl.h b/arch/ps4/bits/ioctl.h
+new file mode 100644
+index 00000000..09c4db1e
+--- /dev/null
++++ b/arch/ps4/bits/ioctl.h
+@@ -0,0 +1,127 @@
++#define IOCPARM_SHIFT       13      /* number of bits for ioctl size */
++#define IOCPARM_MASK        ((1 << IOCPARM_SHIFT) - 1) /* parameter length mask */
++#define IOCPARM_LEN(x)      (((x) >> 16) & IOCPARM_MASK)
++#define IOCBASECMD(x)       ((x) & ~(IOCPARM_MASK << 16))
++#define IOCGROUP(x)         (((x) >> 8) & 0xff)
++
++#define IOCPARM_MAX         (1 << IOCPARM_SHIFT) /* max size of ioctl */
++#define IOC_VOID            0x20000000  /* no parameters */
++#define IOC_OUT             0x40000000  /* copy out parameters */
++#define IOC_IN              0x80000000  /* copy in parameters */
++#define IOC_INOUT           (IOC_IN|IOC_OUT)
++#define IOC_DIRMASK         (IOC_VOID|IOC_OUT|IOC_IN)
++
++#define _IOC(inout,group,num,len)   ((unsigned long) \
++    ((inout) | (((len) & IOCPARM_MASK) << 16) | ((group) << 8) | (num)))
++#define _IO(g,n)            _IOC(IOC_VOID,  (g), (n), 0)
++#define _IOWINT(g,n)        _IOC(IOC_VOID,  (g), (n), sizeof(int))
++#define _IOR(g,n,t)         _IOC(IOC_OUT,   (g), (n), sizeof(t))
++#define _IOW(g,n,t)         _IOC(IOC_IN,    (g), (n), sizeof(t))
++/* this should be _IORW, but stdio got there first */
++#define _IOWR(g,n,t)        _IOC(IOC_INOUT, (g), (n), sizeof(t))
++
++#define LINUX_TCGETS        0x5401
++#define LINUX_TCSETS        0x5402
++#define LINUX_TCSETSW       0x5403
++#define LINUX_TCSETSF       0x5404
++#define LINUX_TCGETA        0x5405
++#define LINUX_TCSETA        0x5406
++#define LINUX_TCSETAW       0x5407
++#define LINUX_TCSETAF       0x5408
++#define LINUX_TCSBRK        0x5409
++#define LINUX_TCXONC        0x540A
++#define LINUX_TCFLSH        0x540B
++#define LINUX_TIOCEXCL      0x540C
++#define LINUX_TIOCNXCL      0x540D
++#define LINUX_TIOCSCTTY     0x540E
++#define LINUX_TIOCGPGRP     0x540F
++#define LINUX_TIOCSPGRP     0x5410
++#define LINUX_TIOCOUTQ      0x5411
++#define LINUX_TIOCSTI       0x5412
++#define LINUX_TIOCGWINSZ    0x5413
++#define LINUX_TIOCSWINSZ    0x5414
++#define LINUX_TIOCMGET      0x5415
++#define LINUX_TIOCMBIS      0x5416
++#define LINUX_TIOCMBIC      0x5417
++#define LINUX_TIOCMSET      0x5418
++#define LINUX_TIOCGSOFTCAR  0x5419
++#define LINUX_TIOCSSOFTCAR  0x541A
++#define LINUX_FIONREAD      0x541B
++#define LINUX_TIOCINQ       FIONREAD
++#define LINUX_TIOCLINUX     0x541C
++#define LINUX_TIOCCONS      0x541D
++#define LINUX_TIOCGSERIAL   0x541E
++#define LINUX_TIOCSSERIAL   0x541F
++#define LINUX_TIOCPKT       0x5420
++#define LINUX_FIONBIO       0x5421
++#define LINUX_TIOCNOTTY     0x5422
++#define LINUX_TIOCSETD      0x5423
++#define LINUX_TIOCGETD      0x5424
++#define LINUX_TCSBRKP       0x5425
++#define LINUX_TIOCSBRK      0x5427
++#define LINUX_TIOCCBRK      0x5428
++#define LINUX_TIOCGSID      0x5429
++#define LINUX_TIOCGRS485    0x542E
++#define LINUX_TIOCSRS485    0x542F
++#define LINUX_TIOCGPTN      0x80045430
++#define LINUX_TIOCSPTLCK    0x40045431
++#define LINUX_TIOCGDEV      0x80045432
++#define LINUX_TCGETX        0x5432
++#define LINUX_TCSETX        0x5433
++#define LINUX_TCSETXF       0x5434
++#define LINUX_TCSETXW       0x5435
++#define LINUX_TIOCSIG       0x40045436
++#define LINUX_TIOCVHANGUP   0x5437
++#define LINUX_TIOCGPKT      0x80045438
++#define LINUX_TIOCGPTLCK    0x80045439
++#define LINUX_TIOCGEXCL     0x80045440
++#define LINUX_TIOCGPTPEER   0x5441
++#define LINUX_TIOCGISO7816  0x80285442
++#define LINUX_TIOCSISO7816  0xc0285443
++
++#define LINUX_FIONCLEX      0x5450
++#define LINUX_FIOCLEX       0x5451
++#define LINUX_FIOASYNC      0x5452
++#define LINUX_TIOCSERCONFIG 0x5453
++#define LINUX_TIOCSERGWILD  0x5454
++#define LINUX_TIOCSERSWILD  0x5455
++#define LINUX_TIOCGLCKTRMIOS    0x5456
++#define LINUX_TIOCSLCKTRMIOS    0x5457
++#define LINUX_TIOCSERGSTRUCT    0x5458
++#define LINUX_TIOCSERGETLSR     0x5459
++#define LINUX_TIOCSERGETMULTI   0x545A
++#define LINUX_TIOCSERSETMULTI   0x545B
++
++#define LINUX_TIOCMIWAIT        0x545C
++#define LINUX_TIOCGICOUNT       0x545D
++#define LINUX_FIOQSIZE          0x5460
++
++#define LINUX_TIOCM_LE          0x001
++#define LINUX_TIOCM_DTR         0x002
++#define LINUX_TIOCM_RTS         0x004
++#define LINUX_TIOCM_ST          0x008
++#define LINUX_TIOCM_SR          0x010
++#define LINUX_TIOCM_CTS         0x020
++#define LINUX_TIOCM_CAR         0x040
++#define LINUX_TIOCM_RNG         0x080
++#define LINUX_TIOCM_DSR         0x100
++#define LINUX_TIOCM_CD          LINUX_TIOCM_CAR
++#define LINUX_TIOCM_RI          LINUX_TIOCM_RNG
++#define LINUX_TIOCM_OUT1        0x2000
++#define LINUX_TIOCM_OUT2        0x4000
++#define LINUX_TIOCM_LOOP        0x8000
++
++#define LINUX_FIOSETOWN         0x8901
++#define LINUX_SIOCSPGRP         0x8902
++#define LINUX_FIOGETOWN         0x8903
++#define LINUX_SIOCGPGRP         0x8904
++#define LINUX_SIOCATMARK        0x8905
++#if __LONG_MAX == 0x7fffffff
++#define LINUX_SIOCGSTAMP        _IOR(0x89, 6, char[16])
++#define LINUX_SIOCGSTAMPNS      _IOR(0x89, 7, char[16])
++#else
++#define LINUX_SIOCGSTAMP        0x8906
++#define LINUX_SIOCGSTAMPNS      0x8907
++#endif
++
++#include <bits/ioctl_fix.h>
+\ No newline at end of file
+diff --git a/arch/ps4/bits/limits.h b/arch/ps4/bits/limits.h
+index 07743b6f..5cd9aad6 100644
+--- a/arch/ps4/bits/limits.h
++++ b/arch/ps4/bits/limits.h
+@@ -1 +1 @@
+-#define PAGESIZE 4096
++#define PAGESIZE 16384
+diff --git a/arch/ps4/bits/stat.h b/arch/ps4/bits/stat.h
+index 081237c3..32e508bd 100644
+--- a/arch/ps4/bits/stat.h
++++ b/arch/ps4/bits/stat.h
+@@ -1,22 +1,26 @@
+ /* copied from kernel definition, but with padding replaced
+  * by the corresponding correctly-sized userspace types. */
+ 
++#include <stdint.h>
++
+ struct stat {
+ 	dev_t st_dev;
+ 	ino_t st_ino;
+-	nlink_t st_nlink;
+-
+ 	mode_t st_mode;
++	nlink_t st_nlink;
+ 	uid_t st_uid;
+ 	gid_t st_gid;
+-	unsigned int    __pad0;
+ 	dev_t st_rdev;
+-	off_t st_size;
+-	blksize_t st_blksize;
+-	blkcnt_t st_blocks;
+-
+ 	struct timespec st_atim;
+ 	struct timespec st_mtim;
+ 	struct timespec st_ctim;
+-	long __unused[3];
+-};
++	off_t st_size;
++	blkcnt_t st_blocks;
++	blksize_t st_blksize;
++	uint32_t st_flags;
++	uint32_t st_gen;
++	int32_t st_lspare;
++	struct timespec st_birthtim;
++	unsigned int :(8 / 2) * (16 - (int)sizeof(struct timespec));
++	unsigned int :(8 / 2) * (16 - (int)sizeof(struct timespec));
++};
+\ No newline at end of file
+diff --git a/arch/ps4/bits/statfs.h b/arch/ps4/bits/statfs.h
+new file mode 100644
+index 00000000..e97724a4
+--- /dev/null
++++ b/arch/ps4/bits/statfs.h
+@@ -0,0 +1,29 @@
++#include <stdint.h>
++
++#define    MFSNAMELEN     16
++#define    MNAMELEN       1024
++
++struct statfs {
++	uint32_t f_version;         /* structure version number */
++	uint32_t f_type;            /* type of filesystem */
++	uint64_t f_flags;           /* copy of mount exported flags */
++	uint64_t f_bsize;           /* filesystem fragment size */
++	uint64_t f_iosize;          /* optimal transfer block size */
++	uint64_t f_blocks;          /* total data blocks in filesystem */
++	uint64_t f_bfree;           /* free blocks in filesystem */
++	int64_t  f_bavail;          /* free blocks avail to non-superuser */
++	uint64_t f_files;           /* total file nodes in filesystem */
++	int64_t  f_ffree;           /* free nodes avail to non-superuser */
++	uint64_t f_syncwrites;      /* count of sync writes since mount */
++	uint64_t f_asyncwrites;     /* count of async writes since mount */
++	uint64_t f_syncreads;       /* count of sync reads since mount */
++	uint64_t f_asyncreads;      /* count of async reads since mount */
++	uint64_t f_spare[10];       /* unused spare */
++	uint32_t f_namemax;         /* maximum filename length */
++	uint32_t f_owner;           /* user that mounted the filesystem */
++	uint32_t f_fsid;            /* filesystem id */
++	char     f_charspare[80];          /* spare string space */
++	char     f_fstypename[MFSNAMELEN]; /* filesystem type name */
++	char     f_mntfromname[MNAMELEN];  /* mounted filesystem */
++	char     f_mntonname[MNAMELEN];    /* directory on which mounted */
++};
+diff --git a/src/dirent/readdir.c b/src/dirent/readdir.c
+index 569fc705..08ff2f1a 100644
+--- a/src/dirent/readdir.c
++++ b/src/dirent/readdir.c
+@@ -22,7 +22,7 @@ struct dirent *readdir(DIR *dir)
+ 	}
+ 	de = (void *)(dir->buf + dir->buf_pos);
+ 	dir->buf_pos += de->d_reclen;
+-	dir->tell = de->d_off;
++	//dir->tell = de->d_off;
+ 	return de;
+ }
+ 
+diff --git a/src/misc/ioctl.c b/src/misc/ioctl.c
+index 89477511..94a6961f 100644
+--- a/src/misc/ioctl.c
++++ b/src/misc/ioctl.c
+@@ -28,9 +28,10 @@ struct ioctl_compat_map {
+  * number producing macros; only size of result is meaningful. */
+ #define new_misaligned(n) struct { int i; time_t t; char c[(n)-4]; }
+ 
++#ifndef PS4
+ static const struct ioctl_compat_map compat_map[] = {
+-	{ SIOCGSTAMP, SIOCGSTAMP_OLD, 8, R, 0, OFFS(0, 4) },
+-	{ SIOCGSTAMPNS, SIOCGSTAMPNS_OLD, 8, R, 0, OFFS(0, 4) },
++	{ LINUX_SIOCGSTAMP, LINUX_SIOCGSTAMP_OLD, 8, R, 0, OFFS(0, 4) },
++	{ LINUX_SIOCGSTAMPNS, LINUX_SIOCGSTAMPNS_OLD, 8, R, 0, OFFS(0, 4) },
+ 
+ 	/* SNDRV_TIMER_IOCTL_STATUS */
+ 	{ _IOR('T', 0x14, char[96]), _IOR('T', 0x14, 88), 88, R, 0, OFFS(0,4) },
+@@ -111,6 +112,7 @@ static void convert_ioctl_struct(const struct ioctl_compat_map *map, char *old,
+ 	if (dir==W) memcpy(old+old_offset, new+new_offset, old_size-old_offset);
+ 	else memcpy(new+new_offset, old+old_offset, old_size-old_offset);
+ }
++#endif
+ 
+ int ioctl(int fd, int req, ...)
+ {
+@@ -120,6 +122,7 @@ int ioctl(int fd, int req, ...)
+ 	arg = va_arg(ap, void *);
+ 	va_end(ap);
+ 	int r = __syscall(SYS_ioctl, fd, req, arg);
++	#ifndef PS4
+ 	if (SIOCGSTAMP != SIOCGSTAMP_OLD && req && r==-ENOTTY) {
+ 		for (int i=0; i<sizeof compat_map/sizeof *compat_map; i++) {
+ 			if (compat_map[i].new_req != req) continue;
+@@ -134,5 +137,6 @@ int ioctl(int fd, int req, ...)
+ 			break;
+ 		}
+ 	}
++	#endif
+ 	return __syscall_ret(r);
+ }
+diff --git a/src/misc/login_tty.c b/src/misc/login_tty.c
+index f0be0a09..9e8fd7fa 100644
+--- a/src/misc/login_tty.c
++++ b/src/misc/login_tty.c
+@@ -2,6 +2,7 @@
+ #include <sys/ioctl.h>
+ #include <unistd.h>
+ 
++#ifndef PS4
+ int login_tty(int fd)
+ {
+ 	setsid();
+@@ -12,3 +13,9 @@ int login_tty(int fd)
+ 	if (fd>2) close(fd);
+ 	return 0;
+ }
++#else
++int login_tty(int fd)
++{
++	return -1;
++}
++#endif
+diff --git a/src/misc/openpty.c b/src/misc/openpty.c
+index c1074060..c96cd8f8 100644
+--- a/src/misc/openpty.c
++++ b/src/misc/openpty.c
+@@ -7,6 +7,7 @@
+ 
+ /* Nonstandard, but vastly superior to the standard functions */
+ 
++#ifndef PS4
+ int openpty(int *pm, int *ps, char *name, const struct termios *tio, const struct winsize *ws)
+ {
+ 	int m, s, n=0, cs;
+@@ -38,3 +39,10 @@ fail:
+ 	pthread_setcancelstate(cs, 0);
+ 	return -1;
+ }
++#else
++int openpty(int *pm, int *ps, char *name, const struct termios *tio, const struct winsize *ws)
++{
++	return -1;
++}
++#endif
++
+diff --git a/src/misc/pty.c b/src/misc/pty.c
+index a0577147..43554685 100644
+--- a/src/misc/pty.c
++++ b/src/misc/pty.c
+@@ -17,6 +17,7 @@ int grantpt(int fd)
+ 	return 0;
+ }
+ 
++#ifndef PS4
+ int unlockpt(int fd)
+ {
+ 	int unlock = 0;
+@@ -31,5 +32,16 @@ int __ptsname_r(int fd, char *buf, size_t len)
+ 	if (snprintf(buf, len, "/dev/pts/%d", pty) >= len) return ERANGE;
+ 	return 0;
+ }
++#else
++int unlockpt(int fd)
++{
++	return -1;
++}
++
++int __ptsname_r(int fd, char *buf, size_t len)
++{
++	return -1;
++}
++#endif
+ 
+ weak_alias(__ptsname_r, ptsname_r);
+diff --git a/src/network/sockatmark.c b/src/network/sockatmark.c
+index f474551a..1c7faa5f 100644
+--- a/src/network/sockatmark.c
++++ b/src/network/sockatmark.c
+@@ -1,6 +1,7 @@
+ #include <sys/socket.h>
+ #include <sys/ioctl.h>
+ 
++#ifndef PS4
+ int sockatmark(int s)
+ {
+ 	int ret;
+@@ -8,3 +9,10 @@ int sockatmark(int s)
+ 		return -1;
+ 	return ret;
+ }
++#else
++int sockatmark(int s)
++{
++	return -1;
++}
++#endif
++
+diff --git a/src/stat/statvfs.c b/src/stat/statvfs.c
+index f65d1b54..94190704 100644
+--- a/src/stat/statvfs.c
++++ b/src/stat/statvfs.c
+@@ -25,6 +25,7 @@ static int __fstatfs(int fd, struct statfs *buf)
+ weak_alias(__statfs, statfs);
+ weak_alias(__fstatfs, fstatfs);
+ 
++#ifndef PS4
+ static void fixup(struct statvfs *out, const struct statfs *in)
+ {
+ 	*out = (struct statvfs){0};
+@@ -39,13 +40,17 @@ static void fixup(struct statvfs *out, const struct statfs *in)
+ 	out->f_fsid = in->f_fsid.__val[0];
+ 	out->f_flag = in->f_flags;
+ 	out->f_namemax = in->f_namelen;
++	out->f_namelen = in->f_namelen;
+ }
++#endif
+ 
+ int statvfs(const char *restrict path, struct statvfs *restrict buf)
+ {
+ 	struct statfs kbuf;
+ 	if (__statfs(path, &kbuf)<0) return -1;
++#ifndef PS4
+ 	fixup(buf, &kbuf);
++#endif
+ 	return 0;
+ }
+ 
+@@ -53,7 +58,9 @@ int fstatvfs(int fd, struct statvfs *buf)
+ {
+ 	struct statfs kbuf;
+ 	if (__fstatfs(fd, &kbuf)<0) return -1;
++#ifndef PS4
+ 	fixup(buf, &kbuf);
++#endif
+ 	return 0;
+ }
+ 
+diff --git a/src/stdio/__fdopen.c b/src/stdio/__fdopen.c
+index 116e78e5..715a39a5 100644
+--- a/src/stdio/__fdopen.c
++++ b/src/stdio/__fdopen.c
+@@ -43,7 +43,11 @@ FILE *__fdopen(int fd, const char *mode)
+ 
+ 	/* Activate line buffered mode for terminals */
+ 	f->lbf = EOF;
++#ifndef PS4
+ 	if (!(f->flags & F_NOWR) && !__syscall(SYS_ioctl, fd, TIOCGWINSZ, &wsz))
++#else
++	if (!(f->flags & F_NOWR) && !__syscall(SYS_ioctl, fd, LINUX_TIOCGWINSZ, &wsz))
++#endif
+ 		f->lbf = '\n';
+ 
+ 	/* Initialize op ptrs. No problem if some are unneeded. */
+diff --git a/src/stdio/__stdout_write.c b/src/stdio/__stdout_write.c
+index dd1ec60f..49747d67 100644
+--- a/src/stdio/__stdout_write.c
++++ b/src/stdio/__stdout_write.c
+@@ -5,7 +5,11 @@ size_t __stdout_write(FILE *f, const unsigned char *buf, size_t len)
+ {
+ 	struct winsize wsz;
+ 	f->write = __stdio_write;
++#ifndef PS4
+ 	if (!(f->flags & F_SVB) && __syscall(SYS_ioctl, f->fd, TIOCGWINSZ, &wsz))
++#else
++	if (!(f->flags & F_SVB) && __syscall(SYS_ioctl, f->fd, LINUX_TIOCGWINSZ, &wsz))
++#endif
+ 		f->lbf = -1;
+ 	return __stdio_write(f, buf, len);
+ }
+diff --git a/src/termios/tcdrain.c b/src/termios/tcdrain.c
+index c0e542b3..1caa0595 100644
+--- a/src/termios/tcdrain.c
++++ b/src/termios/tcdrain.c
+@@ -4,5 +4,9 @@
+ 
+ int tcdrain(int fd)
+ {
++#ifndef PS4
+ 	return syscall_cp(SYS_ioctl, fd, TCSBRK, 1);
++#else
++	return syscall_cp(SYS_ioctl, fd, LINUX_TCSBRK, 1);
++#endif
+ }
+diff --git a/src/termios/tcflow.c b/src/termios/tcflow.c
+index c7fc3fe2..ad6ee7aa 100644
+--- a/src/termios/tcflow.c
++++ b/src/termios/tcflow.c
+@@ -3,5 +3,9 @@
+ 
+ int tcflow(int fd, int action)
+ {
++#ifndef PS4
+ 	return ioctl(fd, TCXONC, action);
++#else
++	return ioctl(fd, LINUX_TCXONC, action);
++#endif
+ }
+diff --git a/src/termios/tcflush.c b/src/termios/tcflush.c
+index 50222669..dde8f905 100644
+--- a/src/termios/tcflush.c
++++ b/src/termios/tcflush.c
+@@ -3,5 +3,9 @@
+ 
+ int tcflush(int fd, int queue)
+ {
++#ifndef PS4
+ 	return ioctl(fd, TCFLSH, queue);
++#else
++	return ioctl(fd, LINUX_TCFLSH, queue);
++#endif
+ }
+diff --git a/src/termios/tcgetattr.c b/src/termios/tcgetattr.c
+index 545a0bf8..02a66abe 100644
+--- a/src/termios/tcgetattr.c
++++ b/src/termios/tcgetattr.c
+@@ -3,7 +3,11 @@
+ 
+ int tcgetattr(int fd, struct termios *tio)
+ {
++#ifndef PS4
+ 	if (ioctl(fd, TCGETS, tio))
++#else
++	if (ioctl(fd, LINUX_TCGETS, tio))
++#endif
+ 		return -1;
+ 	return 0;
+ }
+diff --git a/src/termios/tcgetsid.c b/src/termios/tcgetsid.c
+index 1053fd64..baeac010 100644
+--- a/src/termios/tcgetsid.c
++++ b/src/termios/tcgetsid.c
+@@ -4,7 +4,11 @@
+ pid_t tcgetsid(int fd)
+ {
+ 	int sid;
++#ifndef PS4
+ 	if (ioctl(fd, TIOCGSID, &sid) < 0)
++#else
++	if (ioctl(fd, LINUX_TIOCGSID, &sid) < 0)
++#endif
+ 		return -1;
+ 	return sid;
+ }
+diff --git a/src/termios/tcsendbreak.c b/src/termios/tcsendbreak.c
+index b6df0a23..00b92bba 100644
+--- a/src/termios/tcsendbreak.c
++++ b/src/termios/tcsendbreak.c
+@@ -4,5 +4,9 @@
+ int tcsendbreak(int fd, int dur)
+ {
+ 	/* nonzero duration is implementation-defined, so ignore it */
++#ifndef PS4
+ 	return ioctl(fd, TCSBRK, 0);
++#else
++	return ioctl(fd, LINUX_TCSBRK, 0);
++#endif
+ }
+diff --git a/src/termios/tcsetattr.c b/src/termios/tcsetattr.c
+index 94df18f9..e4a6cb3a 100644
+--- a/src/termios/tcsetattr.c
++++ b/src/termios/tcsetattr.c
+@@ -8,5 +8,9 @@ int tcsetattr(int fd, int act, const struct termios *tio)
+ 		errno = EINVAL;
+ 		return -1;
+ 	}
++#ifndef PS4
+ 	return ioctl(fd, TCSETS+act, tio);
++#else
++	return ioctl(fd, LINUX_TCSETS+act, tio);
++#endif
+ }
+diff --git a/src/unistd/isatty.c b/src/unistd/isatty.c
+index 75a9c186..d045e997 100644
+--- a/src/unistd/isatty.c
++++ b/src/unistd/isatty.c
+@@ -6,7 +6,11 @@
+ int isatty(int fd)
+ {
+ 	struct winsize wsz;
++#ifndef PS4
+ 	unsigned long r = syscall(SYS_ioctl, fd, TIOCGWINSZ, &wsz);
++#else
++	unsigned long r = syscall(SYS_ioctl, fd, LINUX_TIOCGWINSZ, &wsz);
++#endif
+ 	if (r == 0) return 1;
+ 	if (errno != EBADF) errno = ENOTTY;
+ 	return 0;
+diff --git a/src/unistd/tcgetpgrp.c b/src/unistd/tcgetpgrp.c
+index 50080c7e..1ec0ce0f 100644
+--- a/src/unistd/tcgetpgrp.c
++++ b/src/unistd/tcgetpgrp.c
+@@ -5,7 +5,11 @@
+ pid_t tcgetpgrp(int fd)
+ {
+ 	int pgrp;
++#ifndef PS4
+ 	if (ioctl(fd, TIOCGPGRP, &pgrp) < 0)
++#else
++	if (ioctl(fd, LINUX_TIOCGPGRP, &pgrp) < 0)
++#endif
+ 		return -1;
+ 	return pgrp;
+ }
+diff --git a/src/unistd/tcsetpgrp.c b/src/unistd/tcsetpgrp.c
+index 67c38cb4..7d5d7a2c 100644
+--- a/src/unistd/tcsetpgrp.c
++++ b/src/unistd/tcsetpgrp.c
+@@ -5,5 +5,9 @@
+ int tcsetpgrp(int fd, pid_t pgrp)
+ {
+ 	int pgrp_int = pgrp;
++#ifndef PS4
+ 	return ioctl(fd, TIOCSPGRP, &pgrp_int);
++#else
++	return ioctl(fd, LINUX_TIOCSPGRP, &pgrp_int);
++#endif
+ }
+-- 
+2.52.0
+

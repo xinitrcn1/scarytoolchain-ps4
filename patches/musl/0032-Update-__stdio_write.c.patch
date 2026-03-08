@@ -1,0 +1,55 @@
+From 0f0c18839e173fd4dec317c798852f7618770358 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 2 Dec 2021 17:25:55 -0500
+Subject: [PATCH 32/72] Update __stdio_write.c
+
+---
+ src/stdio/__stdio_write.c | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
+diff --git a/src/stdio/__stdio_write.c b/src/stdio/__stdio_write.c
+index 371ab3fb..ba7516d6 100644
+--- a/src/stdio/__stdio_write.c
++++ b/src/stdio/__stdio_write.c
+@@ -1,14 +1,27 @@
+ #include "stdio_impl.h"
+ #include <sys/uio.h>
+ 
++#ifdef PS4
++
++ssize_t _writev(int fd, const struct iovec* iov, int iovcnt);
++
++#else
++
+ static ssize_t _writev(int fd, const struct iovec* iov, int iovcnt)
++{
++	return syscall(SYS_writev, f->fd, iov, iovcnt);
++}
++
++#endif
++
++static ssize_t _writev_ps4(int fd, const struct iovec* iov, int iovcnt)
+ {
+ 	ssize_t total, i;
+ 	
+ 	if (fd != 1 && fd != 2)
+-		return syscall(SYS_writev, f->fd, iov, iovcnt);
++		return _writev(fd, iov, iovcnt);
+ 	
+-	if (!iov || iovcnt < =)
++	if (!iov || iovcnt < 0)
+ 		return -1;
+ 	
+ 	for (i = 0, total = 0; i < iovcnt; i++) {
+@@ -33,7 +46,7 @@ size_t __stdio_write(FILE *f, const unsigned char *buf, size_t len)
+ 	int iovcnt = 2;
+ 	ssize_t cnt;
+ 	for (;;) {
+-		cnt = _writev(f->fd, iov, iovcnt);
++		cnt = _writev_ps4(f->fd, iov, iovcnt);
+ 		if (cnt == rem) {
+ 			f->wend = f->buf + f->buf_size;
+ 			f->wpos = f->wbase = f->buf;
+-- 
+2.52.0
+

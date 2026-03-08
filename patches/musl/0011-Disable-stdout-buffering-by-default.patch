@@ -1,0 +1,25 @@
+From 4a934e7d95ead61905b4e9eedfd3cfb9d22b0786 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 6 Aug 2020 21:45:13 -0700
+Subject: [PATCH 11/72] Disable stdout buffering by default
+
+---
+ src/stdio/stdout.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/stdio/stdout.c b/src/stdio/stdout.c
+index 4985a417..39761595 100644
+--- a/src/stdio/stdout.c
++++ b/src/stdio/stdout.c
+@@ -5,7 +5,7 @@
+ static unsigned char buf[BUFSIZ+UNGET];
+ hidden FILE __stdout_FILE = {
+ 	.buf = buf+UNGET,
+-	.buf_size = sizeof buf-UNGET,
++	.buf_size = 0,
+ 	.fd = 1,
+ 	.flags = F_PERM | F_NORD,
+ 	.lbf = '\n',
+-- 
+2.52.0
+

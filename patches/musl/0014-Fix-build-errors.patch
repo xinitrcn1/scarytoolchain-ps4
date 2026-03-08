@@ -1,0 +1,152 @@
+From adea93aead8b9368b98b251e9a16dc182087ba3d Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Wed, 7 Oct 2020 22:00:06 +0300
+Subject: [PATCH 14/72] Fix build errors
+
+---
+ arch/ps4/bits/fcntl.h  | 10 +++++-----
+ src/aio/aio.c          |  8 +++++++-
+ src/dirent/fdopendir.c |  2 ++
+ src/fcntl/fcntl.c      |  4 ++++
+ src/fcntl/open.c       |  6 +++++-
+ src/fcntl/openat.c     |  6 +++++-
+ 6 files changed, 28 insertions(+), 8 deletions(-)
+
+diff --git a/arch/ps4/bits/fcntl.h b/arch/ps4/bits/fcntl.h
+index ac23f271..556ee7f6 100644
+--- a/arch/ps4/bits/fcntl.h
++++ b/arch/ps4/bits/fcntl.h
+@@ -27,14 +27,14 @@
+ 
+ #define F_SETOWN 6
+ #define F_GETOWN 5
+-#define F_SETSIG 179 // linux-specific, set to invalid value
+-#define F_GETSIG 179 // linux-specific, set to invalid value
++//F_SETSIG is linux-specific
++//F_GETSIG is linux-specific
+ 
+ #define F_GETLK 11
+ #define F_SETLK 12
+ #define F_SETLKW 13
+ 
+-#define F_SETOWN_EX 179 // missing in freebsd headers, set to invalid value
+-#define F_GETOWN_EX 179 // missing in freebsd headers, set to invalid value
++//F_SETOWN_EX is linux-specific
++//F_GETOWN_EX is linux-specific
+ 
+-#define F_GETOWNER_UIDS 179 // missing in freebsd headers, set to invalid value
++//F_GETOWNER_UIDS missing in freebsd headers
+diff --git a/src/aio/aio.c b/src/aio/aio.c
+index 4bff037d..bc927744 100644
+--- a/src/aio/aio.c
++++ b/src/aio/aio.c
+@@ -248,9 +248,11 @@ static void *io_thread_func(void *ctx)
+ 	case O_SYNC:
+ 		ret = fsync(fd);
+ 		break;
++#ifndef PS4
+ 	case O_DSYNC:
+ 		ret = fdatasync(fd);
+ 		break;
++#endif
+ 	}
+ 	at.ret = ret;
+ 	at.err = ret<0 ? errno : 0;
+@@ -330,7 +332,11 @@ int aio_write(struct aiocb *cb)
+ 
+ int aio_fsync(int op, struct aiocb *cb)
+ {
+-	if (op != O_SYNC && op != O_DSYNC) {
++	if (op != O_SYNC
++#ifndef PS4
++         && op != O_DSYNC
++#endif
++        ) {
+ 		errno = EINVAL;
+ 		return -1;
+ 	}
+diff --git a/src/dirent/fdopendir.c b/src/dirent/fdopendir.c
+index d78fb87f..989a9858 100644
+--- a/src/dirent/fdopendir.c
++++ b/src/dirent/fdopendir.c
+@@ -13,10 +13,12 @@ DIR *fdopendir(int fd)
+ 	if (fstat(fd, &st) < 0) {
+ 		return 0;
+ 	}
++#ifndef PS4
+ 	if (fcntl(fd, F_GETFL) & O_PATH) {
+ 		errno = EBADF;
+ 		return 0;
+ 	}
++#endif
+ 	if (!S_ISDIR(st.st_mode)) {
+ 		errno = ENOTDIR;
+ 		return 0;
+diff --git a/src/fcntl/fcntl.c b/src/fcntl/fcntl.c
+index d3bff5c4..5e859847 100644
+--- a/src/fcntl/fcntl.c
++++ b/src/fcntl/fcntl.c
+@@ -13,6 +13,7 @@ int fcntl(int fd, int cmd, ...)
+ 	va_end(ap);
+ 	if (cmd == F_SETFL) arg |= O_LARGEFILE;
+ 	if (cmd == F_SETLKW) return syscall_cp(SYS_fcntl, fd, cmd, (void *)arg);
++#ifndef PS4 // linux-specific hack
+ 	if (cmd == F_GETOWN) {
+ 		struct f_owner_ex ex;
+ 		int ret = __syscall(SYS_fcntl, fd, F_GETOWN_EX, &ex);
+@@ -20,6 +21,7 @@ int fcntl(int fd, int cmd, ...)
+ 		if (ret) return __syscall_ret(ret);
+ 		return ex.type == F_OWNER_PGRP ? -ex.pid : ex.pid;
+ 	}
++#endif
+ 	if (cmd == F_DUPFD_CLOEXEC) {
+ 		int ret = __syscall(SYS_fcntl, fd, F_DUPFD_CLOEXEC, arg);
+ 		if (ret != -EINVAL) {
+@@ -39,8 +41,10 @@ int fcntl(int fd, int cmd, ...)
+ 	switch (cmd) {
+ 	case F_SETLK:
+ 	case F_GETLK:
++#ifndef PS4
+ 	case F_GETOWN_EX:
+ 	case F_SETOWN_EX:
++#endif
+ 		return syscall(SYS_fcntl, fd, cmd, (void *)arg);
+ 	default:
+ 		return syscall(SYS_fcntl, fd, cmd, arg);
+diff --git a/src/fcntl/open.c b/src/fcntl/open.c
+index 1d817a2d..9a4850b1 100644
+--- a/src/fcntl/open.c
++++ b/src/fcntl/open.c
+@@ -6,7 +6,11 @@ int open(const char *filename, int flags, ...)
+ {
+ 	mode_t mode = 0;
+ 
+-	if ((flags & O_CREAT) || (flags & O_TMPFILE) == O_TMPFILE) {
++	if ((flags & O_CREAT)
++#ifndef PS4
++           || (flags & O_TMPFILE) == O_TMPFILE
++#endif
++        ) {
+ 		va_list ap;
+ 		va_start(ap, flags);
+ 		mode = va_arg(ap, mode_t);
+diff --git a/src/fcntl/openat.c b/src/fcntl/openat.c
+index ad165ec3..5429588a 100644
+--- a/src/fcntl/openat.c
++++ b/src/fcntl/openat.c
+@@ -6,7 +6,11 @@ int openat(int fd, const char *filename, int flags, ...)
+ {
+ 	mode_t mode = 0;
+ 
+-	if ((flags & O_CREAT) || (flags & O_TMPFILE) == O_TMPFILE) {
++	if ((flags & O_CREAT)
++#ifndef PS4
++         || (flags & O_TMPFILE) == O_TMPFILE
++#endif
++        ) {
+ 		va_list ap;
+ 		va_start(ap, flags);
+ 		mode = va_arg(ap, mode_t);
+-- 
+2.52.0
+

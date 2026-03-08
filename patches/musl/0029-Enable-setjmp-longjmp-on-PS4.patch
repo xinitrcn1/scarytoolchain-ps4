@@ -1,0 +1,21 @@
+From e8d94ea8608f55cef9f7ab898f10a375a7095fbf Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Tue, 31 Aug 2021 00:11:51 +0300
+Subject: [PATCH 29/72] Enable setjmp/longjmp on PS4
+
+---
+ src/setjmp/ps4 | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 120000 src/setjmp/ps4
+
+diff --git a/src/setjmp/ps4 b/src/setjmp/ps4
+new file mode 120000
+index 00000000..8790996d
+--- /dev/null
++++ b/src/setjmp/ps4
+@@ -0,0 +1 @@
++x86_64
+\ No newline at end of file
+-- 
+2.52.0
+

@@ -1,0 +1,66 @@
+From 4f9d3fb94d4fd73b7f61fd2238080f3f0243a0cf Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Mon, 13 Dec 2021 21:59:10 -0500
+Subject: [PATCH 40/72] Create musl.yml
+
+---
+ .github/workflows/musl.yml | 47 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 47 insertions(+)
+ create mode 100644 .github/workflows/musl.yml
+
+diff --git a/.github/workflows/musl.yml b/.github/workflows/musl.yml
+new file mode 100644
+index 00000000..d1157cc7
+--- /dev/null
++++ b/.github/workflows/musl.yml
+@@ -0,0 +1,47 @@
++name: Musl Test Build
++
++on:
++  push:
++    branches: [ master ]
++  pull_request:
++    branches: [ master ]
++
++jobs:
++  build:
++
++    runs-on: ubuntu-latest
++
++    steps:
++    - uses: actions/checkout@v2
++
++    - name: Set up environment
++      run: |
++        export CC="clang"
++        export CFLAGS="-fPIC -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1"
++        mkdir /ps4
++
++    - name: Configure
++      run: ./configure --target=x86_64-scei-ps4 --disable-shared CC="$CC" CFLAGS="$CFLAGS" --prefix=/ps4
++
++    - name: Build
++      run: make
++
++    - name: Install
++      run: make install
++    
++    - name: Create tarball
++      run: |
++        cd /ps4
++        tar -cvzf musl.tar.gz lib/* include/*
++
++    - name: Upload lib/
++      uses: actions/upload-artifact@v2
++      with:
++        name: lib.tar.gz
++        path: /ps4/lib.tar.gz
++    
++    - name: Upload include/
++      uses: actions/upload-artifact@v2
++      with:
++        name: include.tar.gz
++        path: /ps4/include.tar.gz
+-- 
+2.52.0
+

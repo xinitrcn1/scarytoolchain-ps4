@@ -1,0 +1,38 @@
+From 2a1a0f5c6b4df1cdf720089aa40f0ecefe787967 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Mon, 13 Dec 2021 22:00:21 -0500
+Subject: [PATCH 41/72] Update musl.yml
+
+---
+ .github/workflows/musl.yml | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/.github/workflows/musl.yml b/.github/workflows/musl.yml
+index d1157cc7..b1bd2fa8 100644
+--- a/.github/workflows/musl.yml
++++ b/.github/workflows/musl.yml
+@@ -18,10 +18,10 @@ jobs:
+       run: |
+         export CC="clang"
+         export CFLAGS="-fPIC -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1"
+-        mkdir /ps4
++        mkdir ps4
+ 
+     - name: Configure
+-      run: ./configure --target=x86_64-scei-ps4 --disable-shared CC="$CC" CFLAGS="$CFLAGS" --prefix=/ps4
++      run: ./configure --target=x86_64-scei-ps4 --disable-shared CC="$CC" CFLAGS="$CFLAGS" --prefix=./ps4
+ 
+     - name: Build
+       run: make
+@@ -31,7 +31,7 @@ jobs:
+     
+     - name: Create tarball
+       run: |
+-        cd /ps4
++        cd ps4
+         tar -cvzf musl.tar.gz lib/* include/*
+ 
+     - name: Upload lib/
+-- 
+2.52.0
+

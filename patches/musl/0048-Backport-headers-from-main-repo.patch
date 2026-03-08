@@ -1,0 +1,488 @@
+From 95f580feef903dbe240d843688393fbd2ef3aacf Mon Sep 17 00:00:00 2001
+From: SpecterDev <cryptogenicdev@gmail.com>
+Date: Wed, 15 Dec 2021 01:41:29 -0500
+Subject: [PATCH 48/72] Backport headers from main repo
+
+---
+ arch/ps4/bits/stat.h |   1 -
+ include/endian.h     |   4 +-
+ include/math.h       |  63 +++++++++++---
+ include/netinet/in.h |   1 +
+ include/pthread.h    |  24 ++---
+ include/sys/ioctl.h  |   4 -
+ include/sys/socket.h | 202 ++++++++++++++++++-------------------------
+ 7 files changed, 142 insertions(+), 157 deletions(-)
+
+diff --git a/arch/ps4/bits/stat.h b/arch/ps4/bits/stat.h
+index 32e508bd..76d4f338 100644
+--- a/arch/ps4/bits/stat.h
++++ b/arch/ps4/bits/stat.h
+@@ -19,7 +19,6 @@ struct stat {
+ 	blksize_t st_blksize;
+ 	uint32_t st_flags;
+ 	uint32_t st_gen;
+-	int32_t st_lspare;
+ 	struct timespec st_birthtim;
+ 	unsigned int :(8 / 2) * (16 - (int)sizeof(struct timespec));
+ 	unsigned int :(8 / 2) * (16 - (int)sizeof(struct timespec));
+diff --git a/include/endian.h b/include/endian.h
+index 172c4320..2a1081d1 100644
+--- a/include/endian.h
++++ b/include/endian.h
+@@ -23,12 +23,12 @@ static __inline uint16_t __bswap16(uint16_t __x)
+ 
+ static __inline uint32_t __bswap32(uint32_t __x)
+ {
+-	return __x>>24 | __x>>8&0xff00 | __x<<8&0xff0000 | __x<<24;
++	return __x>>24 | (__x>>8&0xff00) | (__x<<8&0xff0000) | __x<<24;
+ }
+ 
+ static __inline uint64_t __bswap64(uint64_t __x)
+ {
+-	return __bswap32(__x)+0ULL<<32 | __bswap32(__x>>32);
++	return (__bswap32(__x)+0ULL)<<32 | __bswap32(__x>>32);
+ }
+ 
+ #if __BYTE_ORDER == __LITTLE_ENDIAN
+diff --git a/include/math.h b/include/math.h
+index 14f28ec8..dd04c183 100644
+--- a/include/math.h
++++ b/include/math.h
+@@ -65,27 +65,27 @@ static __inline unsigned long long __DOUBLE_BITS(double __f)
+ 	return __u.__i;
+ }
+ 
+-#define fpclassify(x) ( \
++#define _fpclassify(x) ( \
+ 	sizeof(x) == sizeof(float) ? __fpclassifyf(x) : \
+ 	sizeof(x) == sizeof(double) ? __fpclassify(x) : \
+ 	__fpclassifyl(x) )
+ 
+-#define isinf(x) ( \
++#define _isinf(x) ( \
+ 	sizeof(x) == sizeof(float) ? (__FLOAT_BITS(x) & 0x7fffffff) == 0x7f800000 : \
+ 	sizeof(x) == sizeof(double) ? (__DOUBLE_BITS(x) & -1ULL>>1) == 0x7ffULL<<52 : \
+ 	__fpclassifyl(x) == FP_INFINITE)
+ 
+-#define isnan(x) ( \
++#define _isnan(x) ( \
+ 	sizeof(x) == sizeof(float) ? (__FLOAT_BITS(x) & 0x7fffffff) > 0x7f800000 : \
+ 	sizeof(x) == sizeof(double) ? (__DOUBLE_BITS(x) & -1ULL>>1) > 0x7ffULL<<52 : \
+ 	__fpclassifyl(x) == FP_NAN)
+ 
+-#define isnormal(x) ( \
++#define _isnormal(x) ( \
+ 	sizeof(x) == sizeof(float) ? ((__FLOAT_BITS(x)+0x00800000) & 0x7fffffff) >= 0x01000000 : \
+ 	sizeof(x) == sizeof(double) ? ((__DOUBLE_BITS(x)+(1ULL<<52)) & -1ULL>>1) >= 1ULL<<53 : \
+ 	__fpclassifyl(x) == FP_NORMAL)
+ 
+-#define isfinite(x) ( \
++#define _isfinite(x) ( \
+ 	sizeof(x) == sizeof(float) ? (__FLOAT_BITS(x) & 0x7fffffff) < 0x7f800000 : \
+ 	sizeof(x) == sizeof(double) ? (__DOUBLE_BITS(x) & -1ULL>>1) < 0x7ffULL<<52 : \
+ 	__fpclassifyl(x) > FP_INFINITE)
+@@ -94,12 +94,34 @@ int __signbit(double);
+ int __signbitf(float);
+ int __signbitl(long double);
+ 
+-#define signbit(x) ( \
++#define _signbit(x) ( \
+ 	sizeof(x) == sizeof(float) ? (int)(__FLOAT_BITS(x)>>31) : \
+ 	sizeof(x) == sizeof(double) ? (int)(__DOUBLE_BITS(x)>>63) : \
+ 	__signbitl(x) )
+ 
+-#define isunordered(x,y) (isnan((x)) ? ((void)(y),1) : isnan((y)))
++#define _isunordered(x,y) (isnan((x)) ? ((void)(y),1) : isnan((y)))
++
++static __inline int signbit       (float       __x                 ) { return _signbit(__x);             }
++static __inline int signbit       (double      __x                 ) { return _signbit(__x);             }
++static __inline int signbit       (long double __x                 ) { return _signbit(__x);             }
++static __inline int fpclassify    (float       __x                 ) { return _fpclassify(__x);          }
++static __inline int fpclassify    (double      __x                 ) { return _fpclassify(__x);          }
++static __inline int fpclassify    (long double __x                 ) { return _fpclassify(__x);          }
++static __inline int isfinite      (float       __x                 ) { return _isfinite(__x);            }
++static __inline int isfinite      (double      __x                 ) { return _isfinite(__x);            }
++static __inline int isfinite      (long double __x                 ) { return _isfinite(__x);            }
++static __inline int isinf         (float       __x                 ) { return _isinf(__x);               }
++static __inline int isinf         (double      __x                 ) { return _isinf(__x);               }
++static __inline int isinf         (long double __x                 ) { return _isinf(__x);               }
++static __inline int isnan         (float       __x                 ) { return _isnan(__x);               }
++static __inline int isnan         (double      __x                 ) { return _isnan(__x);               }
++static __inline int isnan         (long double __x                 ) { return _isnan(__x);               }
++static __inline int isnormal      (float       __x                 ) { return _isnormal(__x);            }
++static __inline int isnormal      (double      __x                 ) { return _isnormal(__x);            }
++static __inline int isnormal      (long double __x                 ) { return _isnormal(__x);            }
++static __inline int isunordered   (float       __x, float       __y) { return _isunordered(__x, __y);    }
++static __inline int isunordered   (double      __x, double      __y) { return _isunordered(__x, __y);    }
++static __inline int isunordered   (long double __x, long double __y) { return _isunordered(__x, __y);    }
+ 
+ #define __ISREL_DEF(rel, op, type) \
+ static __inline int __is##rel(type __x, type __y) \
+@@ -126,11 +148,28 @@ __ISREL_DEF(greaterequall, >=, long double)
+ 	sizeof((x)+(y)) == sizeof(double) ? p(x, y) : \
+ 	p##l(x, y) )
+ 
+-#define isless(x, y)            __tg_pred_2(x, y, __isless)
+-#define islessequal(x, y)       __tg_pred_2(x, y, __islessequal)
+-#define islessgreater(x, y)     __tg_pred_2(x, y, __islessgreater)
+-#define isgreater(x, y)         __tg_pred_2(x, y, __isgreater)
+-#define isgreaterequal(x, y)    __tg_pred_2(x, y, __isgreaterequal)
++#define _isless(x, y)            __tg_pred_2(x, y, __isless)
++#define _islessequal(x, y)       __tg_pred_2(x, y, __islessequal)
++#define _islessgreater(x, y)     __tg_pred_2(x, y, __islessgreater)
++#define _isgreater(x, y)         __tg_pred_2(x, y, __isgreater)
++#define _isgreaterequal(x, y)    __tg_pred_2(x, y, __isgreaterequal)
++
++/* OpenOrbis prototypes: */
++static __inline int isgreater     (float       __x, float       __y) { return _isgreater(__x, __y);      }
++static __inline int isgreater     (double      __x, double      __y) { return _isgreater(__x, __y);      }
++static __inline int isgreater     (long double __x, long double __y) { return _isgreater(__x, __y);      }
++static __inline int isgreaterequal(float       __x, float       __y) { return _isgreaterequal(__x, __y); }
++static __inline int isgreaterequal(double      __x, double      __y) { return _isgreaterequal(__x, __y); }
++static __inline int isgreaterequal(long double __x, long double __y) { return _isgreaterequal(__x, __y); }
++static __inline int isless        (float       __x, float       __y) { return _isless(__x, __y);         }
++static __inline int isless        (double      __x, double      __y) { return _isless(__x, __y);         }
++static __inline int isless        (long double __x, long double __y) { return _isless(__x, __y);         }
++static __inline int islessequal   (float       __x, float       __y) { return _islessequal(__x, __y);    }
++static __inline int islessequal   (double      __x, double      __y) { return _islessequal(__x, __y);    }
++static __inline int islessequal   (long double __x, long double __y) { return _islessequal(__x, __y);    }
++static __inline int islessgreater (float       __x, float       __y) { return _islessgreater(__x, __y);  }
++static __inline int islessgreater (double      __x, double      __y) { return _islessgreater(__x, __y);  }
++static __inline int islessgreater (long double __x, long double __y) { return _islessgreater(__x, __y);  }
+ 
+ double      acos(double);
+ float       acosf(float);
+diff --git a/include/netinet/in.h b/include/netinet/in.h
+index a8273f0e..8ac175ea 100644
+--- a/include/netinet/in.h
++++ b/include/netinet/in.h
+@@ -7,6 +7,7 @@ extern "C" {
+ 
+ #include <features.h>
+ #include <inttypes.h>
++#include <stdint.h>
+ #include <sys/socket.h>
+ 
+ typedef uint16_t in_port_t;
+diff --git a/include/pthread.h b/include/pthread.h
+index 55d74ef8..b9e6f30d 100644
+--- a/include/pthread.h
++++ b/include/pthread.h
+@@ -203,21 +203,9 @@ int pthread_setconcurrency(int);
+ 
+ int pthread_getcpuclockid(pthread_t, clockid_t *);
+ 
+-/*struct __ptcb {
+-	void (*__f)(void *);
+-	void *__x;
+-	struct __ptcb *__next;
+-};
+-
+-void _pthread_cleanup_push(struct __ptcb *, void (*)(void *), void *);
+-void _pthread_cleanup_pop(struct __ptcb *, int);
+-
+-#define pthread_cleanup_push(f, x) do { struct __ptcb __cb; _pthread_cleanup_push(&__cb, f, x);
+-#define pthread_cleanup_pop(r) _pthread_cleanup_pop(&__cb, (r)); } while(0)
+-*/
+-
++// from freebsd
+ struct _pthread_cleanup_info {
+-	unsigned long pthread_cleanup_pad[8];
++	unsigned long /* uintptr_t */ pthread_cleanup_pad[8];
+ };
+ 
+ void		__pthread_cleanup_push_imp(void (*)(void *), void *,
+@@ -232,7 +220,6 @@ void		__pthread_cleanup_pop_imp(int);
+ 			{
+ 
+ #define		pthread_cleanup_pop(execute)					\
+-			;							\
+ 			}							\
+ 			__pthread_cleanup_pop_imp(execute);			\
+ 		}
+@@ -241,11 +228,10 @@ void		__pthread_cleanup_pop_imp(int);
+ struct cpu_set_t;
+ int pthread_getaffinity_np(pthread_t, size_t, struct cpu_set_t *);
+ int pthread_setaffinity_np(pthread_t, size_t, const struct cpu_set_t *);
+-#ifdef PS4
++int pthread_attr_get_np(pthread_t, pthread_attr_t *);
++int pthread_set_name_np(pthread_t, const char *);
+ #define pthread_getattr_np pthread_attr_get_np
+-#endif
+-int pthread_getattr_np(pthread_t, pthread_attr_t *);
+-int pthread_setname_np(pthread_t, const char *);
++#define pthread_setname_np pthread_set_name_np
+ int pthread_getattr_default_np(pthread_attr_t *);
+ int pthread_setattr_default_np(const pthread_attr_t *);
+ int pthread_tryjoin_np(pthread_t, void **);
+diff --git a/include/sys/ioctl.h b/include/sys/ioctl.h
+index 392a3799..e3d7a138 100644
+--- a/include/sys/ioctl.h
++++ b/include/sys/ioctl.h
+@@ -117,15 +117,11 @@ struct winsize {
+ #define SIOCDEVPRIVATE     0x89F0
+ #define SIOCPROTOPRIVATE   0x89E0
+ 
+-#ifndef PS4
+-int ioctl (int, int, ...);
+-#else
+ /* as for why, please consult this page: https://www.freebsd.org/cgi/man.cgi?query=arch&sektion=7&format=html
+  * and this one: https://www.freebsd.org/cgi/man.cgi?query=ioctl&apropos=0&sektion=2&manpath=FreeBSD+9.0-RELEASE&arch=amd64&format=html
+  * best wishes, OpenOrbis <3
+  */
+ int ioctl(int fd, unsigned long request, ...);
+-#endif /* PS4 */
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/include/sys/socket.h b/include/sys/socket.h
+index c9b7afee..777b1595 100644
+--- a/include/sys/socket.h
++++ b/include/sys/socket.h
+@@ -92,8 +92,8 @@ struct linger {
+ #define SOCK_PACKET    10
+ 
+ #ifndef SOCK_CLOEXEC
+-#define SOCK_CLOEXEC   0 // ps4
+-#define SOCK_NONBLOCK  0 // ps4
++#define SOCK_CLOEXEC   02000000
++#define SOCK_NONBLOCK  04000
+ #endif
+ 
+ #define PF_UNSPEC       0
+@@ -101,99 +101,91 @@ struct linger {
+ #define PF_UNIX         PF_LOCAL
+ #define PF_FILE         PF_LOCAL
+ #define PF_INET         2
+-#define PF_AX25         3
+-#define PF_IPX          4
+-#define PF_APPLETALK    5
+-#define PF_NETROM       6
+-#define PF_BRIDGE       7
+-#define PF_ATMPVC       8
+-#define PF_X25          9
+-#define PF_INET6        28 // PS4
+-#define PF_ROSE         11
++#define PF_IMPLINK      3
++#define PF_PUP          4
++#define PF_CHAOS        5
++#define PF_NETBIOS      6
++#define PF_ISO          7
++#define PF_OSI          PF_ISO
++#define PF_ECMA         8
++#define PF_DATAKIT      9
++#define PF_CCITT        10
++#define PF_SNA          11
+ #define PF_DECnet       12
+-#define PF_NETBEUI      13
+-#define PF_SECURITY     14
+-#define PF_KEY          15
+-#define PF_NETLINK      16
+-#define PF_ROUTE        PF_NETLINK
+-#define PF_PACKET       17
+-#define PF_ASH          18
+-#define PF_ECONET       19
+-#define PF_ATMSVC       20
+-#define PF_RDS          21
+-#define PF_SNA          22
+-#define PF_IRDA         23
+-#define PF_PPPOX        24
+-#define PF_WANPIPE      25
+-#define PF_LLC          26
+-#define PF_IB           27
+-#define PF_MPLS         28
+-#define PF_CAN          29
+-#define PF_TIPC         30
+-#define PF_BLUETOOTH    31
+-#define PF_IUCV         32
+-#define PF_RXRPC        33
+-#define PF_ISDN         34
+-#define PF_PHONET       35
+-#define PF_IEEE802154   36
+-#define PF_CAIF         37
+-#define PF_ALG          38
+-#define PF_NFC          39
+-#define PF_VSOCK        40
+-#define PF_KCM          41
+-#define PF_QIPCRTR      42
+-#define PF_SMC          43
+-#define PF_XDP          44
+-#define PF_MAX          45
++#define PF_DLI          13
++#define PF_LAT          14
++#define PF_HYLINK       15
++#define PF_APPLETALK    16
++#define PF_ROUTE        17
++#define PF_LINK         18
++#define PF_XTP          19
++#define PF_COIP         20
++#define PF_CNT          21
++#define PF_RTIP         22
++#define PF_IPX          23
++#define PF_SIP          24
++#define PF_PIP          25
++#define PF_ISDN         26
++#define PF_E164         PF_ISDN
++#define PF_KEY          27
++#define PF_INET6        28
++#define PF_NATM         29
++#define PF_ATM          30
++#define AF_HDRCMPLT     31
++#define PF_NETGRAPH     32
++#define PF_SLOW         33
++#define PF_SCLUSTER     34
++#define PF_ARP          35
++#define PF_BLUETOOTH    36
++#define PF_IEEE80211    37
++#define PF_INET_SDP     40
++#define PF_INET6_SDP    42
++#define PF_MAX          42
+ 
+ #define AF_UNSPEC       PF_UNSPEC
+ #define AF_LOCAL        PF_LOCAL
+-#define AF_UNIX         AF_LOCAL
+-#define AF_FILE         AF_LOCAL
++#define AF_UNIX         PF_UNIX
++#define AF_FILE         PF_FILE
+ #define AF_INET         PF_INET
+-#define AF_AX25         PF_AX25
+-#define AF_IPX          PF_IPX
+-#define AF_APPLETALK    PF_APPLETALK
+-#define AF_NETROM       PF_NETROM
+-#define AF_BRIDGE       PF_BRIDGE
+-#define AF_ATMPVC       PF_ATMPVC
+-#define AF_X25          PF_X25
+-#define AF_INET6        PF_INET6
+-#define AF_ROSE         PF_ROSE
++#define AF_IMPLINK      PF_IMPLINK
++#define AF_PUP          PF_PUP
++#define AF_CHAOS        PF_CHAOS
++#define AF_NETBIOS      PF_NETBIOS
++#define AF_ISO          PF_ISO
++#define AF_OSI          PF_OSI
++#define AF_ECMA         PF_ECMA
++#define AF_DATAKIT      PF_DATAKIT
++#define AF_CCITT        PF_CCITT
++#define AF_SNA          PF_SNA
+ #define AF_DECnet       PF_DECnet
+-#define AF_NETBEUI      PF_NETBEUI
+-#define AF_SECURITY     PF_SECURITY
+-#define AF_KEY          PF_KEY
+-#define AF_NETLINK      PF_NETLINK
++#define AF_DLI          PF_DLI
++#define AF_LAT          PF_LAT
++#define AF_HYLINK       PF_HYLINK
++#define AF_APPLETALK    PF_APPLETALK
+ #define AF_ROUTE        PF_ROUTE
+-#define AF_PACKET       PF_PACKET
+-#define AF_ASH          PF_ASH
+-#define AF_ECONET       PF_ECONET
+-#define AF_ATMSVC       PF_ATMSVC
+-#define AF_RDS          PF_RDS
+-#define AF_SNA          PF_SNA
+-#define AF_IRDA         PF_IRDA
+-#define AF_PPPOX        PF_PPPOX
+-#define AF_WANPIPE      PF_WANPIPE
+-#define AF_LLC          PF_LLC
+-#define AF_IB           PF_IB
+-#define AF_MPLS         PF_MPLS
+-#define AF_CAN          PF_CAN
+-#define AF_TIPC         PF_TIPC
+-#define AF_BLUETOOTH    PF_BLUETOOTH
+-#define AF_IUCV         PF_IUCV
+-#define AF_RXRPC        PF_RXRPC
++#define AF_LINK         PF_LINK
++#define AF_XTP          PF_XTP
++#define AF_COIP         PF_COIP
++#define AF_CNT          PF_CNT
++#define AF_RTIP         PF_RTIP
++#define AF_IPX          PF_IPX
++#define AF_SIP          PF_SIP
++#define AF_PIP          PF_PIP
+ #define AF_ISDN         PF_ISDN
+-#define AF_PHONET       PF_PHONET
+-#define AF_IEEE802154   PF_IEEE802154
+-#define AF_CAIF         PF_CAIF
+-#define AF_ALG          PF_ALG
+-#define AF_NFC          PF_NFC
+-#define AF_VSOCK        PF_VSOCK
+-#define AF_KCM          PF_KCM
+-#define AF_QIPCRTR      PF_QIPCRTR
+-#define AF_SMC          PF_SMC
+-#define AF_XDP          PF_XDP
++#define AF_E164         PF_E164
++#define AF_KEY          PF_KEY
++#define AF_INET6        PF_INET6
++#define AF_NATM         PF_NATM
++#define AF_ATM          PF_ATM
++#define AF_HDRCMPLT     PF_HDRCMPLT
++#define AF_NETGRAPH     PF_NETGRAPH
++#define AF_SLOW         PF_SLOW
++#define AF_SCLUSTER     PF_SCLUSTER
++#define AF_ARP          PF_ARP
++#define AF_BLUETOOTH    PF_BLUETOOTH
++#define AF_IEEE80211    PF_IEEE80211
++#define AF_INET_SDP     PF_INET_SDP
++#define AF_INET6_SDP    PF_INET6_SDP
+ #define AF_MAX          PF_MAX
+ 
+ #ifndef SO_DEBUG
+@@ -291,38 +283,9 @@ struct linger {
+ #define SO_DETACH_REUSEPORT_BPF 68
+ 
+ #ifndef SOL_SOCKET
+-#define SOL_SOCKET      1
++#define SOL_SOCKET      0xffff
+ #endif
+ 
+-#define SOL_IP          0
+-#define SOL_IPV6        41
+-#define SOL_ICMPV6      58
+-
+-#define SOL_RAW         255
+-#define SOL_DECNET      261
+-#define SOL_X25         262
+-#define SOL_PACKET      263
+-#define SOL_ATM         264
+-#define SOL_AAL         265
+-#define SOL_IRDA        266
+-#define SOL_NETBEUI     267
+-#define SOL_LLC         268
+-#define SOL_DCCP        269
+-#define SOL_NETLINK     270
+-#define SOL_TIPC        271
+-#define SOL_RXRPC       272
+-#define SOL_PPPOL2TP    273
+-#define SOL_BLUETOOTH   274
+-#define SOL_PNPIPE      275
+-#define SOL_RDS         276
+-#define SOL_IUCV        277
+-#define SOL_CAIF        278
+-#define SOL_ALG         279
+-#define SOL_NFC         280
+-#define SOL_KCM         281
+-#define SOL_TLS         282
+-#define SOL_XDP         283
+-
+ #define SOMAXCONN       128
+ 
+ #define MSG_OOB       0x0001
+@@ -365,8 +328,8 @@ struct linger {
+ #define SCM_CREDENTIALS 0x02
+ 
+ struct sockaddr {
+-	unsigned char sa_len;
+-	unsigned char sa_family;
++	uint8_t sa_len;
++	uint8_t sa_family;
+ 	char sa_data[14];
+ };
+ 
+@@ -412,3 +375,4 @@ __REDIR(recvmmsg, __recvmmsg_time64);
+ }
+ #endif
+ #endif
++
+-- 
+2.52.0
+

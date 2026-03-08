@@ -1,0 +1,24 @@
+From 0d253198795f319066935434312a1b339d284faa Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 2 Dec 2021 18:14:15 -0500
+Subject: [PATCH 34/72] Update __stdio_write.c
+
+---
+ src/stdio/__stdio_write.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/stdio/__stdio_write.c b/src/stdio/__stdio_write.c
+index 7f0fb9a5..dd4805ba 100644
+--- a/src/stdio/__stdio_write.c
++++ b/src/stdio/__stdio_write.c
+@@ -4,6 +4,7 @@
+ #ifdef PS4
+ 
+ ssize_t _writev(int fd, const struct iovec* iov, int iovcnt);
++ssize_t _write(int fd, const void* buf, size_t count);
+ 
+ #else
+ 
+-- 
+2.52.0
+

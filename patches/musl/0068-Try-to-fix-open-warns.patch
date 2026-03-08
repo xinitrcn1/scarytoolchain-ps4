@@ -1,0 +1,140 @@
+From 4cf5fc28d08cc5433ceca9464322f3442c12c5c8 Mon Sep 17 00:00:00 2001
+From: illusion0001 <37698908+illusion0001@users.noreply.github.com>
+Date: Tue, 20 Jun 2023 11:56:43 -0500
+Subject: [PATCH 68/72] Try to fix `open()` warns
+
+---
+ .github/workflows/musl.yml  | 60 ++++++++++++++++++++++++++-----------
+ arch/ps4/bits/alltypes.h.in |  2 +-
+ src/fcntl/open.c            |  2 +-
+ src/mq/mq_open.c            |  2 +-
+ 4 files changed, 45 insertions(+), 21 deletions(-)
+
+diff --git a/.github/workflows/musl.yml b/.github/workflows/musl.yml
+index d73d09dd..f8fc6d6c 100644
+--- a/.github/workflows/musl.yml
++++ b/.github/workflows/musl.yml
+@@ -1,39 +1,63 @@
+-name: Musl Test Build
++name: Musl Build
+ 
+-on:
+-  push:
+-    branches: [ master ]
+-  pull_request:
+-    branches: [ master ]
++on: [ push, pull_request ]
+ 
+ jobs:
+   build:
+-
+     runs-on: ubuntu-latest
+-
+     steps:
+-    - uses: actions/checkout@v2
+ 
+-    - name: Set up environment
++    - name: Set environment variables
+       run: |
+-        mkdir ps4
++        ver="12.0"
++        echo llvm_ver=$ver >> $GITHUB_ENV
++        echo "llvm_path=$RUNNER_TOOL_CACHE/llvm-$ver" >> $GITHUB_ENV
++
++    - name: Checkout musl
++      uses: actions/checkout@v3
++
++    - name: Cache LLVM and Clang (${{ env.llvm_ver }})
++      id: cache-llvm
++      uses: actions/cache@v3
++      with:
++        path: ${{ env.llvm_path }}
++        key: llvm-${{ env.llvm_ver }}
++
++    - name: Install LLVM and Clang (${{ env.llvm_ver }})
++      uses: KyleMayes/install-llvm-action@v1
++      with:
++        version: ${{ env.llvm_ver }}
++        directory: ${{ env.llvm_path }}
++        cached: ${{ steps.cache-llvm.outputs.cache-hit }}
+ 
+-    - name: Configure
+-      run: ./configure --target=x86_64-scei-ps4 --disable-shared CC="clang" CFLAGS="-fPIC -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1" --prefix=./ps4
++    - name: Configure musl
++      run: |
++       mkdir ps4
++       clang -v
++       ./configure --target=x86_64-scei-ps4 --disable-shared CC="clang" \
++       CFLAGS="-fPIC -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1" \
++       --prefix=./ps4
+ 
+     - name: Build
+       run: make
+ 
+     - name: Install
+       run: make install
+-    
++
+     - name: Create tarball
+-      run: |
+-        cd ps4
+-        tar -cvzf musl.tar.gz lib/* include/*
++      working-directory: ps4
++      run: tar -cvzf musl.tar.gz lib/* include/*
+ 
+     - name: Upload musl
+-      uses: actions/upload-artifact@v2
++      uses: actions/upload-artifact@v3
+       with:
+         name: musl.tar.gz
+         path: ps4/musl.tar.gz
++
++    - name: Upload musl zip
++      uses: actions/upload-artifact@v3
++      with:
++        name: musl
++        path: |
++          lib/*
++          include/*
+diff --git a/arch/ps4/bits/alltypes.h.in b/arch/ps4/bits/alltypes.h.in
+index 22ced784..aeed40ad 100644
+--- a/arch/ps4/bits/alltypes.h.in
++++ b/arch/ps4/bits/alltypes.h.in
+@@ -19,7 +19,7 @@ TYPEDEF double double_t;
+ 
+ TYPEDEF unsigned int ino_t;
+ TYPEDEF unsigned int dev_t;
+-TYPEDEF unsigned short mode_t;
++TYPEDEF unsigned int mode_t;
+ TYPEDEF unsigned short nlink_t;
+ TYPEDEF unsigned int blksize_t;
+ 
+diff --git a/src/fcntl/open.c b/src/fcntl/open.c
+index 993c22f5..37bfaf1e 100644
+--- a/src/fcntl/open.c
++++ b/src/fcntl/open.c
+@@ -13,7 +13,7 @@ int open(const char *filename, int flags, ...)
+         ) {
+ 		va_list ap;
+ 		va_start(ap, flags);
+-		mode = va_arg(ap, int); //mode_t
++		mode = va_arg(ap, mode_t);
+ 		va_end(ap);
+ 	}
+ 
+diff --git a/src/mq/mq_open.c b/src/mq/mq_open.c
+index 90a11f77..68850b89 100644
+--- a/src/mq/mq_open.c
++++ b/src/mq/mq_open.c
+@@ -12,7 +12,7 @@ mqd_t mq_open(const char *name, int flags, ...)
+ 	if (flags & O_CREAT) {
+ 		va_list ap;
+ 		va_start(ap, flags);
+-		mode = va_arg(ap, int); //mode_t
++		mode = va_arg(ap, mode_t);
+ 		attr = va_arg(ap, struct mq_attr *);
+ 		va_end(ap);
+ 	}
+-- 
+2.52.0
+

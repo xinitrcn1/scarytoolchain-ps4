@@ -1,0 +1,1482 @@
+From bc8838b8e74db812dde3c22892b19665929e5405 Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Wed, 7 Jul 2021 18:15:59 +0300
+Subject: [PATCH 25/72] Dynamic linkage (libc.sprx) support
+
+---
+ crt/ps4/crt1.c               |  1 -
+ src/env/__libc_start_main.c  |  3 ++-
+ src/internal/libc.c          |  6 ++++-
+ src/linux/chroot.c           |  8 +++++++
+ src/linux/ptrace.c           |  8 ++++++-
+ src/linux/setgroups.c        |  2 ++
+ src/linux/swap.c             |  7 +++++-
+ src/misc/getresgid.c         |  6 +++++
+ src/misc/getresuid.c         |  6 +++++
+ src/misc/setrlimit.c         |  4 ++++
+ src/misc/syscall.c           | 43 ++++++++++++++++++++++++++++++++----
+ src/mq/mq_notify.c           | 15 ++++++++++---
+ src/mq/mq_open.c             |  8 ++++++-
+ src/mq/mq_setattr.c          |  8 ++++++-
+ src/mq/mq_timedreceive.c     |  5 +++++
+ src/mq/mq_timedsend.c        |  5 +++++
+ src/mq/mq_unlink.c           |  5 +++++
+ src/process/posix_spawn.c    | 17 ++++++++++++++
+ src/setjmp/ps4               |  1 +
+ src/stat/fchmodat.c          |  7 +++++-
+ src/stat/fstatat.c           |  9 +++++++-
+ src/stat/mkdirat.c           |  8 ++++++-
+ src/stat/statvfs.c           |  7 +++---
+ src/stat/umask.c             |  8 ++++++-
+ src/stat/utimensat.c         | 12 ++++++++--
+ src/thread/__timedwait.c     |  4 ++++
+ src/thread/call_once.c       |  2 +-
+ src/thread/cnd_broadcast.c   |  4 ++++
+ src/thread/cnd_signal.c      |  4 ++++
+ src/thread/cnd_timedwait.c   |  2 +-
+ src/thread/mtx_timedlock.c   |  2 +-
+ src/thread/mtx_trylock.c     |  2 +-
+ src/thread/mtx_unlock.c      |  2 +-
+ src/thread/ps4/__unmapself.s |  0
+ src/thread/sem_destroy.c     |  5 +++++
+ src/thread/sem_getvalue.c    |  5 +++++
+ src/thread/sem_init.c        | 10 +++++++++
+ src/thread/sem_open.c        | 23 +++++++++++++++++++
+ src/thread/sem_post.c        |  5 +++++
+ src/thread/sem_timedwait.c   |  9 ++++++++
+ src/thread/sem_trywait.c     |  5 +++++
+ src/thread/sem_unlink.c      |  5 +++++
+ src/thread/sem_wait.c        |  5 +++++
+ src/thread/synccall.c        |  4 ++++
+ src/thread/thrd_create.c     |  3 ++-
+ src/thread/thrd_exit.c       |  2 +-
+ src/thread/thrd_join.c       |  2 +-
+ src/thread/tss_create.c      |  2 +-
+ src/thread/tss_delete.c      |  2 +-
+ src/time/timer_delete.c      |  3 +--
+ src/unistd/chown.c           |  8 ++++++-
+ src/unistd/fchdir.c          |  7 +++++-
+ src/unistd/fchown.c          | 11 ++++++++-
+ src/unistd/fchownat.c        |  8 ++++++-
+ src/unistd/getcwd.c          |  7 +++++-
+ src/unistd/lchown.c          |  8 ++++++-
+ src/unistd/link.c            |  8 ++++++-
+ src/unistd/linkat.c          |  8 ++++++-
+ src/unistd/readlink.c        |  8 ++++++-
+ src/unistd/renameat.c        |  8 ++++++-
+ src/unistd/setgid.c          |  8 +++++--
+ src/unistd/setpgid.c         |  8 ++++++-
+ src/unistd/setresuid.c       |  2 +-
+ src/unistd/setsid.c          |  8 ++++++-
+ src/unistd/symlink.c         |  8 ++++++-
+ src/unistd/symlinkat.c       |  8 ++++++-
+ src/unistd/unlinkat.c        |  8 ++++++-
+ 67 files changed, 399 insertions(+), 53 deletions(-)
+ create mode 120000 src/setjmp/ps4
+ create mode 100644 src/thread/ps4/__unmapself.s
+
+diff --git a/crt/ps4/crt1.c b/crt/ps4/crt1.c
+index e147cac4..15d7b9cd 100644
+--- a/crt/ps4/crt1.c
++++ b/crt/ps4/crt1.c
+@@ -18,6 +18,5 @@ void _start_ps4_c(long *p)
+ {
+ 	int argc = p[0];
+ 	char **argv = (void *)(p+1);
+-	libc.threads_minus_1 = 1;
+ 	__libc_start_main(main, argc, argv, _init, _fini, 0);
+ }
+diff --git a/src/env/__libc_start_main.c b/src/env/__libc_start_main.c
+index 8b4dbae0..d4ba8ff9 100644
+--- a/src/env/__libc_start_main.c
++++ b/src/env/__libc_start_main.c
+@@ -7,8 +7,9 @@
+ #include "atomic.h"
+ #include "libc.h"
+ 
+-static void dummy(void) {}
++static int dummy(void) { return 0; }
+ weak_alias(dummy, _init);
++weak_alias(dummy, _fini);
+ 
+ extern weak hidden void (*const __init_array_start)(void), (*const __init_array_end)(void);
+ 
+diff --git a/src/internal/libc.c b/src/internal/libc.c
+index cb051810..d545a954 100644
+--- a/src/internal/libc.c
++++ b/src/internal/libc.c
+@@ -1,6 +1,10 @@
+ #include "libc.h"
+ 
+-struct __libc __libc;
++struct __libc __libc
++#ifdef PS4
++	= {.threads_minus_1 = 1}
++#endif
++;
+ 
+ size_t __hwcap;
+ char *__progname=0, *__progname_full=0;
+diff --git a/src/linux/chroot.c b/src/linux/chroot.c
+index 0e69f145..a4a6b44a 100644
+--- a/src/linux/chroot.c
++++ b/src/linux/chroot.c
+@@ -1,8 +1,16 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
++#ifndef PS4_LIBKERNEL_SYS
+ int chroot(const char *path)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_chroot, path);
++#endif
+ }
++#endif
+diff --git a/src/linux/ptrace.c b/src/linux/ptrace.c
+index 3525e421..40803cca 100644
+--- a/src/linux/ptrace.c
++++ b/src/linux/ptrace.c
+@@ -1,11 +1,16 @@
+ #include <sys/ptrace.h>
+ #include <stdarg.h>
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //defined only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ long ptrace(int req, ...)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	va_list ap;
+ 	pid_t pid;
+ 	void *addr, *data, *addr2 = 0;
+@@ -27,5 +32,6 @@ long ptrace(int req, ...)
+ 
+ 	if (ret < 0 || req-1U >= 3) return ret;
+ 	return result;
++#endif
+ }
+ #endif
+diff --git a/src/linux/setgroups.c b/src/linux/setgroups.c
+index 1248fdbf..c1f76f20 100644
+--- a/src/linux/setgroups.c
++++ b/src/linux/setgroups.c
+@@ -2,7 +2,9 @@
+ #include <unistd.h>
+ #include "syscall.h"
+ 
++#ifndef PS4
+ int setgroups(size_t count, const gid_t list[])
+ {
+ 	return syscall(SYS_setgroups, count, list);
+ }
++#endif
+diff --git a/src/linux/swap.c b/src/linux/swap.c
+index 80e465c8..96392e2a 100644
+--- a/src/linux/swap.c
++++ b/src/linux/swap.c
+@@ -2,10 +2,15 @@
+ #include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int swapon(const char *path, int flags)
+ {
++#ifndef PS4
+ 	return syscall(SYS_swapon, path, flags);
++#else
++	errno = ENOSYS;
++	return -1;
++#endif
+ }
+ #endif
+ 
+diff --git a/src/misc/getresgid.c b/src/misc/getresgid.c
+index d00d9a99..87383a7c 100644
+--- a/src/misc/getresgid.c
++++ b/src/misc/getresgid.c
+@@ -1,8 +1,14 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int getresgid(gid_t *rgid, gid_t *egid, gid_t *sgid)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_getresgid, rgid, egid, sgid);
++#endif
+ }
+diff --git a/src/misc/getresuid.c b/src/misc/getresuid.c
+index d75d5d40..638c057b 100644
+--- a/src/misc/getresuid.c
++++ b/src/misc/getresuid.c
+@@ -1,8 +1,14 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int getresuid(uid_t *ruid, uid_t *euid, uid_t *suid)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_getresuid, ruid, euid, suid);
++#endif
+ }
+diff --git a/src/misc/setrlimit.c b/src/misc/setrlimit.c
+index c86a619c..cdd2a606 100644
+--- a/src/misc/setrlimit.c
++++ b/src/misc/setrlimit.c
+@@ -43,7 +43,11 @@ static void do_setrlimit(void *p)
+ int setrlimit(int resource, const struct rlimit *rlim)
+ {
+ 	struct ctx c = { .res = resource, .rlim = rlim, .err = -1 };
++#ifdef PS4
++	do_setrlimit(&c);
++#else
+ 	__synccall(do_setrlimit, &c);
++#endif
+ 	if (c.err) {
+ 		if (c.err>0) errno = c.err;
+ 		return -1;
+diff --git a/src/misc/syscall.c b/src/misc/syscall.c
+index 92a94d3f..af8a37cc 100644
+--- a/src/misc/syscall.c
++++ b/src/misc/syscall.c
+@@ -6,12 +6,46 @@
+ 
+ #undef syscall
+ 
++#ifdef PS4
++
++#ifdef PS4_ENABLE_SYSCALL_FN
++__attribute__((naked)) long syscall(long n, ...)
++{
++    __asm__ volatile(
++       ".intel_suffix noprefix\n"
++       "mov rax, rdi\n"
++       "mov rdi, rsi\n"
++       "mov rsi, rdx\n"
++       "mov rdx, rcx\n"
++       "mov rcx, r8\n"
++       "mov r8, r9\n"
++       "mov r9, [rsp+8]\n"
++       "syscall\n"
++       "jc .L1\n"
++       "ret\n"
++       ".L1:\n"
++       "push rax\n"
++       "call __error@PLT\n"
++       "pop rcx\n"
++       "mov [rax], ecx\n"
++       "xor eax, eax\n"
++       "dec rax\n"
++       "ret\n"
++       ".att_syntax prefix\n"
++    );
++}
++#else
+ long syscall(long n, ...)
+ {
+-#ifdef PS4
+-	errno = ENOSYS;
+-	return -1;
++    errno = ENOSYS;
++    return -1;
++}
++#endif
++
+ #else
++
++long syscall(long n, ...)
++{
+ 	va_list ap;
+ 	syscall_arg_t a,b,c,d,e,f;
+ 	va_start(ap, n);
+@@ -23,5 +57,6 @@ long syscall(long n, ...)
+ 	f=va_arg(ap, syscall_arg_t);
+ 	va_end(ap);
+ 	return __syscall_ret(__syscall(n,a,b,c,d,e,f));
+-#endif
+ }
++
++#endif
+diff --git a/src/mq/mq_notify.c b/src/mq/mq_notify.c
+index 8ce4e755..cda1aa61 100644
+--- a/src/mq/mq_notify.c
++++ b/src/mq/mq_notify.c
+@@ -29,11 +29,20 @@ static void *start(void *p)
+ 	return 0;
+ }
+ 
+-int mq_notify(mqd_t mqd, const struct sigevent *sev)
++#ifdef PS4
++#ifdef PS4_LIBKERNEL_SYS
++int kmq_notify(mqd_t, const struct sigevent*);
++#else
++static int kmq_notify(mqd_t mqd, const struct sigevent* sev)
+ {
+-#ifdef PS4 //only in libkernel_sys.sprx
+-	int kmq_notify(mqd_t, const struct sigevent*);
++	errno = ENOSYS;
++	return -1;
++}
+ #endif
++#endif
++
++int mq_notify(mqd_t mqd, const struct sigevent *sev)
++{
+ 	struct args args = { .sev = sev };
+ 	pthread_attr_t attr;
+ 	pthread_t td;
+diff --git a/src/mq/mq_open.c b/src/mq/mq_open.c
+index f89058a0..68850b89 100644
+--- a/src/mq/mq_open.c
++++ b/src/mq/mq_open.c
+@@ -1,5 +1,6 @@
+ #include <mqueue.h>
+ #include <fcntl.h>
++#include <errno.h>
+ #include <stdarg.h>
+ #include "syscall.h"
+ 
+@@ -15,9 +16,14 @@ mqd_t mq_open(const char *name, int flags, ...)
+ 		attr = va_arg(ap, struct mq_attr *);
+ 		va_end(ap);
+ 	}
+-#ifdef PS4 //only exists in libkernel_sys.sprx
++#ifdef PS4
++#ifndef PS4_LIBKERNEL_SYS
++	errno = ENOSYS;
++	return -1;
++#else
+ 	mqd_t kmq_open(const char* name, int flags, ...);
+ 	return kmq_open(name, flags, mode, attr);
++#endif
+ #else
+ 	return syscall(SYS_mq_open, name, flags, mode, attr);
+ #endif
+diff --git a/src/mq/mq_setattr.c b/src/mq/mq_setattr.c
+index b209ba59..2f279b7f 100644
+--- a/src/mq/mq_setattr.c
++++ b/src/mq/mq_setattr.c
+@@ -1,11 +1,17 @@
+ #include <mqueue.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int mq_setattr(mqd_t mqd, const struct mq_attr *restrict new, struct mq_attr *restrict old)
+ {
+-#ifdef PS4 //only in libkernel_sys.sprx
++#ifdef PS4
++#ifndef PS4_LIBKERNEL_SYS
++	errno = ENOSYS;
++	return -1;
++#else
+ 	int kmq_setattr(mqd_t, const struct mq_attr* restrict, struct mq_attr* restrict);
+ 	return kmq_setattr(mqd, new, old);
++#endif
+ #else
+ 	return syscall(SYS_mq_getsetattr, mqd, new, old);
+ #endif
+diff --git a/src/mq/mq_timedreceive.c b/src/mq/mq_timedreceive.c
+index 3e54a9a5..e111e111 100644
+--- a/src/mq/mq_timedreceive.c
++++ b/src/mq/mq_timedreceive.c
+@@ -21,8 +21,13 @@ ssize_t mq_timedreceive(mqd_t mqd, char *restrict msg, size_t len, unsigned *res
+ #else
+ 
+ #ifdef PS4
++#ifndef PS4_LIBKERNEL_SYS
++	errno = ENOSYS;
++	return -1;
++#else
+ 	ssize_t kmq_timedreceive(mqd_t mqd, char *restrict msg, size_t len, unsigned *restrict prio, const struct timespec *restrict at);
+ 	return kmq_timedreceive(mqd, msg, len, prio, at);
++#endif
+ #else
+ 	return syscall_cp(SYS_mq_timedreceive, mqd, msg, len, prio, at);
+ #endif
+diff --git a/src/mq/mq_timedsend.c b/src/mq/mq_timedsend.c
+index 14111683..3e1e2eb1 100644
+--- a/src/mq/mq_timedsend.c
++++ b/src/mq/mq_timedsend.c
+@@ -21,8 +21,13 @@ int mq_timedsend(mqd_t mqd, const char *msg, size_t len, unsigned prio, const st
+ #else
+ 
+ #ifdef PS4
++#ifndef PS4_LIBKERNEL_SYS
++	errno = ENOSYS;
++	return -1;
++#else
+ 	int kmq_timedsend(mqd_t mqd, const char *msg, size_t len, unsigned prio, const struct timespec *at);
+ 	return kmq_timedsend(mqd, msg, len, prio, at);
++#endif
+ #else
+ 	return syscall_cp(SYS_mq_timedsend, mqd, msg, len, prio, at);
+ #endif
+diff --git a/src/mq/mq_unlink.c b/src/mq/mq_unlink.c
+index ae7aa28b..3af82568 100644
+--- a/src/mq/mq_unlink.c
++++ b/src/mq/mq_unlink.c
+@@ -7,10 +7,15 @@ int mq_unlink(const char *name)
+ 	int ret;
+ 	if (*name == '/') name++;
+ #ifdef PS4
++#ifndef PS4_LIBKERNEL_SYS
++	errno = ENOSYS;
++	return -1;
++#else
+ 	{
+ 		int kmq_unlink(const char*);
+ 		ret = kmq_unlink(name);
+ 	}
++#endif
+ #else
+ 	ret = __syscall_ret(__syscall(SYS_mq_unlink, name));
+ #endif
+diff --git a/src/process/posix_spawn.c b/src/process/posix_spawn.c
+index 8e0359a2..910ffcd9 100644
+--- a/src/process/posix_spawn.c
++++ b/src/process/posix_spawn.c
+@@ -60,6 +60,17 @@ static int child(void *args_vp)
+ 	 * memory, with unpredictable and dangerous results. To
+ 	 * reduce overhead, sigaction has tracked for us which signals
+ 	 * potentially have a signal handler. */
++#ifdef PS4
++	for (i = 1; i < _NSIG; i++) {
++		struct sigaction sa;
++		__libc_sigaction(i, 0, &sa);
++		if(sa.sa_handler != SIG_IGN)
++		{
++			sa.sa_handler = SIG_DFL;
++			__libc_sigaction(i, &sa, 0);
++		}
++	}
++#else
+ 	__get_handler_set(&hset);
+ 	for (i=1; i<_NSIG; i++) {
+ 		if ((attr->__flags & POSIX_SPAWN_SETSIGDEF)
+@@ -78,6 +89,7 @@ static int child(void *args_vp)
+ 		}
+ 		__libc_sigaction(i, &sa, 0);
+ 	}
++#endif
+ 
+ 	if (attr->__flags & POSIX_SPAWN_SETSID)
+ 		if ((ret=setsid()) < 0)
+@@ -91,8 +103,13 @@ static int child(void *args_vp)
+ 	 * to do a multi-threaded synchronized id-change, which would
+ 	 * trash the parent's state. */
+ 	if (attr->__flags & POSIX_SPAWN_RESETIDS)
++#ifdef PS4
+ 		if ((ret=setgid(getgid())) ||
+ 		    (ret=setuid(getuid())) )
++#else
++		if ((ret=syscall(SYS_setgid, syscall(SYS_getgid))) ||
++		    (ret=syscall(SYS_setuid, syscall(SYS_getuid))))
++#endif
+ 			goto fail;
+ 
+ 	if (fa && fa->__actions) {
+diff --git a/src/setjmp/ps4 b/src/setjmp/ps4
+new file mode 120000
+index 00000000..8790996d
+--- /dev/null
++++ b/src/setjmp/ps4
+@@ -0,0 +1 @@
++x86_64
+\ No newline at end of file
+diff --git a/src/stat/fchmodat.c b/src/stat/fchmodat.c
+index 588902bf..17acf0b1 100644
+--- a/src/stat/fchmodat.c
++++ b/src/stat/fchmodat.c
+@@ -4,9 +4,13 @@
+ #include "syscall.h"
+ #include "kstat.h"
+ 
+-#ifndef PS4 //only defined in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int fchmodat(int fd, const char *path, mode_t mode, int flag)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	if (!flag) return syscall(SYS_fchmodat, fd, path, mode, flag);
+ 
+ 	if (flag != AT_SYMLINK_NOFOLLOW)
+@@ -36,5 +40,6 @@ int fchmodat(int fd, const char *path, mode_t mode, int flag)
+ 
+ 	__syscall(SYS_close, fd2);
+ 	return __syscall_ret(ret);
++#endif
+ }
+ #endif
+diff --git a/src/stat/fstatat.c b/src/stat/fstatat.c
+index bcd74648..a986b574 100644
+--- a/src/stat/fstatat.c
++++ b/src/stat/fstatat.c
+@@ -8,7 +8,7 @@
+ #include "syscall.h"
+ #include "kstat.h"
+ 
+-#ifndef PS4 //only defined in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ 
+ struct statx {
+ 	uint32_t stx_mask;
+@@ -76,6 +76,7 @@ static int fstatat_statx(int fd, const char *restrict path, struct stat *restric
+ #endif
+ }
+ 
++#ifndef PS4
+ static int fstatat_kstat(int fd, const char *restrict path, struct stat *restrict st, int flag)
+ {
+ 	int ret;
+@@ -137,9 +138,14 @@ static int fstatat_kstat(int fd, const char *restrict path, struct stat *restric
+ 
+ 	return 0;
+ }
++#endif
+ 
+ int fstatat(int fd, const char *restrict path, struct stat *restrict st, int flag)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	int ret;
+ 	if (sizeof((struct kstat){0}.st_atime_sec) < sizeof(time_t)) {
+ 		ret = fstatat_statx(fd, path, st, flag);
+@@ -147,6 +153,7 @@ int fstatat(int fd, const char *restrict path, struct stat *restrict st, int fla
+ 	}
+ 	ret = fstatat_kstat(fd, path, st, flag);
+ 	return __syscall_ret(ret);
++#endif
+ }
+ 
+ #if !_REDIR_TIME64
+diff --git a/src/stat/mkdirat.c b/src/stat/mkdirat.c
+index a70a8f5d..32bde35f 100644
+--- a/src/stat/mkdirat.c
++++ b/src/stat/mkdirat.c
+@@ -1,9 +1,15 @@
+ #include <sys/stat.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only defined in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int mkdirat(int fd, const char *path, mode_t mode)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_mkdirat, fd, path, mode);
++#endif
+ }
+ #endif
+diff --git a/src/stat/statvfs.c b/src/stat/statvfs.c
+index 78828914..87a1fe9f 100644
+--- a/src/stat/statvfs.c
++++ b/src/stat/statvfs.c
+@@ -28,15 +28,14 @@ static int __fstatfs(int fd, struct statfs *buf)
+ }
+ 
+ weak_alias(__statfs, statfs);
+-weak_alias(__fstatfs, fstatfs);
+ 
+ #else
+ 
+-int fstatfs(int fd, struct statfs* buf);
++int _fstatfs(int fd, struct statfs* buf);
+ 
+ static int __fstatfs(int fd, struct statfs* buf)
+ {
+-	return fstatfs(fd, buf);
++	return _fstatfs(fd, buf);
+ }
+ 
+ int statfs(const char* path, struct statfs* buf)
+@@ -55,6 +54,8 @@ int statfs(const char* path, struct statfs* buf)
+ 
+ #endif
+ 
++weak_alias(__fstatfs, fstatfs);
++
+ #ifndef PS4
+ static void fixup(struct statvfs *out, const struct statfs *in)
+ {
+diff --git a/src/stat/umask.c b/src/stat/umask.c
+index 7ea716ce..0785b7f8 100644
+--- a/src/stat/umask.c
++++ b/src/stat/umask.c
+@@ -1,9 +1,15 @@
+ #include <sys/stat.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only defined in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ mode_t umask(mode_t mode)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_umask, mode);
++#endif
+ }
+ #endif
+diff --git a/src/stat/utimensat.c b/src/stat/utimensat.c
+index a40191af..9d782806 100644
+--- a/src/stat/utimensat.c
++++ b/src/stat/utimensat.c
+@@ -65,9 +65,17 @@ int utimensat(int fd, const char *path, const struct timespec times[2], int flag
+ 	return __syscall_ret(r);
+ }
+ 
+-#else //only in libkernel_sys.sprx
++#else
+ 
+-int futimesat(int fd, const char* path, const struct timespec times[2]);
++int futimesat(int fd, const char* path, const struct timespec times[2])
++#ifdef PS4_LIBKERNEL_SYS
++;
++#else
++{
++	errno = ENOSYS;
++	return -1;
++}
++#endif
+ 
+ int utimensat(int fd, const char *path, const struct timespec times[2], int flags)
+ {
+diff --git a/src/thread/__timedwait.c b/src/thread/__timedwait.c
+index 74a8ec46..074e11e0 100644
+--- a/src/thread/__timedwait.c
++++ b/src/thread/__timedwait.c
+@@ -70,6 +70,8 @@ int __timedwait_cp(volatile int *addr, int val,
+ #endif
+ }
+ 
++#ifndef PS4
++
+ int __timedwait(volatile int *addr, int val,
+ 	clockid_t clk, const struct timespec *at, int priv)
+ {
+@@ -79,3 +81,5 @@ int __timedwait(volatile int *addr, int val,
+ 	__pthread_setcancelstate(cs, 0);
+ 	return r;
+ }
++
++#endif
+diff --git a/src/thread/call_once.c b/src/thread/call_once.c
+index 5ed30183..14f4962d 100644
+--- a/src/thread/call_once.c
++++ b/src/thread/call_once.c
+@@ -3,5 +3,5 @@
+ 
+ void call_once(once_flag *flag, void (*func)(void))
+ {
+-	__pthread_once(flag, func);
++	pthread_once(flag, func);
+ }
+diff --git a/src/thread/cnd_broadcast.c b/src/thread/cnd_broadcast.c
+index e76b5a81..0c14803e 100644
+--- a/src/thread/cnd_broadcast.c
++++ b/src/thread/cnd_broadcast.c
+@@ -5,5 +5,9 @@ int cnd_broadcast(cnd_t *c)
+ {
+ 	/* This internal function never fails, and always returns zero,
+ 	 * which matches the value thrd_success is defined with. */
++#ifndef PS4
+ 	return __private_cond_signal((pthread_cond_t *)c, -1);
++#else
++	return pthread_cond_broadcast((pthread_cond_t *)c);
++#endif
+ }
+diff --git a/src/thread/cnd_signal.c b/src/thread/cnd_signal.c
+index 02cdc6c6..1ac2afc8 100644
+--- a/src/thread/cnd_signal.c
++++ b/src/thread/cnd_signal.c
+@@ -5,5 +5,9 @@ int cnd_signal(cnd_t *c)
+ {
+ 	/* This internal function never fails, and always returns zero,
+ 	 * which matches the value thrd_success is defined with. */
++#ifdef PS4
++	return pthread_cond_signal((pthread_cond_t *)c);
++#else
+ 	return __private_cond_signal((pthread_cond_t *)c, 1);
++#endif
+ }
+diff --git a/src/thread/cnd_timedwait.c b/src/thread/cnd_timedwait.c
+index 2802af52..748b3fbe 100644
+--- a/src/thread/cnd_timedwait.c
++++ b/src/thread/cnd_timedwait.c
+@@ -4,7 +4,7 @@
+ 
+ int cnd_timedwait(cnd_t *restrict c, mtx_t *restrict m, const struct timespec *restrict ts)
+ {
+-	int ret = __pthread_cond_timedwait((pthread_cond_t *)c, (pthread_mutex_t *)m, ts);
++	int ret = pthread_cond_timedwait((pthread_cond_t *)c, (pthread_mutex_t *)m, ts);
+ 	switch (ret) {
+ 	/* May also return EINVAL or EPERM. */
+ 	default:        return thrd_error;
+diff --git a/src/thread/mtx_timedlock.c b/src/thread/mtx_timedlock.c
+index d22c8cf4..38880245 100644
+--- a/src/thread/mtx_timedlock.c
++++ b/src/thread/mtx_timedlock.c
+@@ -4,7 +4,7 @@
+ 
+ int mtx_timedlock(mtx_t *restrict m, const struct timespec *restrict ts)
+ {
+-	int ret = __pthread_mutex_timedlock((pthread_mutex_t *)m, ts);
++	int ret = pthread_mutex_timedlock((pthread_mutex_t *)m, ts);
+ 	switch (ret) {
+ 	default:        return thrd_error;
+ 	case 0:         return thrd_success;
+diff --git a/src/thread/mtx_trylock.c b/src/thread/mtx_trylock.c
+index 40a8b8c2..ef99dfbc 100644
+--- a/src/thread/mtx_trylock.c
++++ b/src/thread/mtx_trylock.c
+@@ -6,7 +6,7 @@ int mtx_trylock(mtx_t *m)
+ 	if (m->_m_type == PTHREAD_MUTEX_NORMAL)
+ 		return (a_cas(&m->_m_lock, 0, EBUSY) & EBUSY) ? thrd_busy : thrd_success;
+ 
+-	int ret = __pthread_mutex_trylock((pthread_mutex_t *)m);
++	int ret = pthread_mutex_trylock((pthread_mutex_t *)m);
+ 	switch (ret) {
+ 	default:    return thrd_error;
+ 	case 0:     return thrd_success;
+diff --git a/src/thread/mtx_unlock.c b/src/thread/mtx_unlock.c
+index 2e5c8cf6..e49a8c75 100644
+--- a/src/thread/mtx_unlock.c
++++ b/src/thread/mtx_unlock.c
+@@ -6,5 +6,5 @@ int mtx_unlock(mtx_t *mtx)
+ 	/* The only cases where pthread_mutex_unlock can return an
+ 	 * error are undefined behavior for C11 mtx_unlock, so we can
+ 	 * assume it does not return an error and simply tail call. */
+-	return __pthread_mutex_unlock((pthread_mutex_t *)mtx);
++	return pthread_mutex_unlock((pthread_mutex_t *)mtx);
+ }
+diff --git a/src/thread/ps4/__unmapself.s b/src/thread/ps4/__unmapself.s
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/sem_destroy.c b/src/thread/sem_destroy.c
+index f4aced5d..f071d38d 100644
+--- a/src/thread/sem_destroy.c
++++ b/src/thread/sem_destroy.c
+@@ -2,5 +2,10 @@
+ 
+ int sem_destroy(sem_t *sem)
+ {
++#ifdef PS4
++	int ksem_destroy(void*);
++	return ksem_destroy(sem);
++#else
+ 	return 0;
++#endif
+ }
+diff --git a/src/thread/sem_getvalue.c b/src/thread/sem_getvalue.c
+index d9d83071..85590cf8 100644
+--- a/src/thread/sem_getvalue.c
++++ b/src/thread/sem_getvalue.c
+@@ -2,7 +2,12 @@
+ 
+ int sem_getvalue(sem_t *restrict sem, int *restrict valp)
+ {
++#ifdef PS4
++	int ksem_getvalue(void* restrict, int* restrict);
++	return ksem_getvalue(sem, valp);
++#else
+ 	int val = sem->__val[0];
+ 	*valp = val < 0 ? 0 : val;
+ 	return 0;
++#endif
+ }
+diff --git a/src/thread/sem_init.c b/src/thread/sem_init.c
+index 55092434..fa488170 100644
+--- a/src/thread/sem_init.c
++++ b/src/thread/sem_init.c
+@@ -4,6 +4,15 @@
+ 
+ int sem_init(sem_t *sem, int pshared, unsigned value)
+ {
++#ifdef PS4
++	if (pshared)
++	{
++		errno = EPERM; //from freebsd man
++		return -1;
++	}
++	int ksem_init(void*, unsigned int);
++	return ksem_init(sem, value);
++#else	
+ 	if (value > SEM_VALUE_MAX) {
+ 		errno = EINVAL;
+ 		return -1;
+@@ -12,4 +21,5 @@ int sem_init(sem_t *sem, int pshared, unsigned value)
+ 	sem->__val[1] = 0;
+ 	sem->__val[2] = pshared ? 0 : 128;
+ 	return 0;
++#endif
+ }
+diff --git a/src/thread/sem_open.c b/src/thread/sem_open.c
+index de8555c5..73f063d0 100644
+--- a/src/thread/sem_open.c
++++ b/src/thread/sem_open.c
+@@ -24,6 +24,8 @@ static volatile int lock[1];
+ 
+ sem_t *sem_open(const char *name, int flags, ...)
+ {
++#ifndef PS4
++
+ 	va_list ap;
+ 	mode_t mode;
+ 	unsigned value;
+@@ -156,10 +158,27 @@ fail:
+ 	semtab[slot].sem = 0;
+ 	UNLOCK(lock);
+ 	return SEM_FAILED;
++
++#else
++
++	void* id = 0;
++	int ksem_open(void** id, const char* path, int oflag, mode_t mode, unsigned int value);
++	va_list l;
++	va_start(l, flags);
++	mode_t mode = va_arg(l, mode_t);
++	unsigned int value = va_arg(l, unsigned int);
++	va_end(l);
++	int rv = ksem_open(&id, name, flags, mode, value);
++	if(rv)
++		return SEM_FAILED;
++	return id;
++
++#endif
+ }
+ 
+ int sem_close(sem_t *sem)
+ {
++#ifdef PS4
+ 	int i;
+ 	LOCK(lock);
+ 	for (i=0; i<SEM_NSEMS_MAX && semtab[i].sem != sem; i++);
+@@ -170,4 +189,8 @@ int sem_close(sem_t *sem)
+ 	UNLOCK(lock);
+ 	munmap(sem, sizeof *sem);
+ 	return 0;
++#else
++	int ksem_close(void*);
++	return ksem_close(sem);
++#endif
+ }
+diff --git a/src/thread/sem_post.c b/src/thread/sem_post.c
+index 31e3293d..a0c8c35f 100644
+--- a/src/thread/sem_post.c
++++ b/src/thread/sem_post.c
+@@ -3,6 +3,7 @@
+ 
+ int sem_post(sem_t *sem)
+ {
++#ifndef PS4
+ 	int val, waiters, priv = sem->__val[2];
+ 	do {
+ 		val = sem->__val[0];
+@@ -14,4 +15,8 @@ int sem_post(sem_t *sem)
+ 	} while (a_cas(sem->__val, val, val+1+(val<0)) != val);
+ 	if (val<0 || waiters) __wake(sem->__val, 1, priv);
+ 	return 0;
++#else
++	int ksem_post(void*);
++	return ksem_post(sem);
++#endif
+ }
+diff --git a/src/thread/sem_timedwait.c b/src/thread/sem_timedwait.c
+index 58d3ebfe..76ff777a 100644
+--- a/src/thread/sem_timedwait.c
++++ b/src/thread/sem_timedwait.c
+@@ -8,6 +8,13 @@ static void cleanup(void *p)
+ 
+ int sem_timedwait(sem_t *restrict sem, const struct timespec *restrict at)
+ {
++#ifdef PS4
++
++	int ksem_timedwait(void* restrict, const struct timespec* restrict);
++	return ksem_timedwait(sem, at);
++
++#else
++
+ 	pthread_testcancel();
+ 
+ 	if (!sem_trywait(sem)) return 0;
+@@ -28,4 +35,6 @@ int sem_timedwait(sem_t *restrict sem, const struct timespec *restrict at)
+ 		}
+ 	}
+ 	return 0;
++
++#endif
+ }
+diff --git a/src/thread/sem_trywait.c b/src/thread/sem_trywait.c
+index 04edf46b..6ee85934 100644
+--- a/src/thread/sem_trywait.c
++++ b/src/thread/sem_trywait.c
+@@ -3,6 +3,7 @@
+ 
+ int sem_trywait(sem_t *sem)
+ {
++#ifndef PS4
+ 	int val;
+ 	while ((val=sem->__val[0]) > 0) {
+ 		int new = val-1-(val==1 && sem->__val[1]);
+@@ -10,4 +11,8 @@ int sem_trywait(sem_t *sem)
+ 	}
+ 	errno = EAGAIN;
+ 	return -1;
++#else
++	int ksem_trywait(void*);
++	return ksem_trywait(sem);
++#endif
+ }
+diff --git a/src/thread/sem_unlink.c b/src/thread/sem_unlink.c
+index c06134bd..8fd664b7 100644
+--- a/src/thread/sem_unlink.c
++++ b/src/thread/sem_unlink.c
+@@ -3,5 +3,10 @@
+ 
+ int sem_unlink(const char *name)
+ {
++#ifndef PS4
+ 	return shm_unlink(name);
++#else
++	int ksem_unlink(const char*);
++	return ksem_unlink(name);
++#endif
+ }
+diff --git a/src/thread/sem_wait.c b/src/thread/sem_wait.c
+index 264194f9..9ab6ba18 100644
+--- a/src/thread/sem_wait.c
++++ b/src/thread/sem_wait.c
+@@ -2,5 +2,10 @@
+ 
+ int sem_wait(sem_t *sem)
+ {
++#ifdef PS4
+ 	return sem_timedwait(sem, 0);
++#else
++	int ksem_wait(void*);
++	return ksem_wait(sem);
++#endif
+ }
+diff --git a/src/thread/synccall.c b/src/thread/synccall.c
+index 1683dd91..0f3d4787 100644
+--- a/src/thread/synccall.c
++++ b/src/thread/synccall.c
+@@ -41,6 +41,8 @@ static void handler(int sig)
+ 	errno = old_errno;
+ }
+ 
++#ifndef PS4
++
+ void __synccall(void (*func)(void *), void *ctx)
+ {
+ 	sigset_t oldmask;
+@@ -122,3 +124,5 @@ single_threaded:
+ 	__tl_unlock();
+ 	__restore_sigs(&oldmask);
+ }
++
++#endif
+diff --git a/src/thread/thrd_create.c b/src/thread/thrd_create.c
+index 76a683db..47d2b86b 100644
+--- a/src/thread/thrd_create.c
++++ b/src/thread/thrd_create.c
+@@ -3,7 +3,8 @@
+ 
+ int thrd_create(thrd_t *thr, thrd_start_t func, void *arg)
+ {
+-	int ret = __pthread_create(thr, __ATTRP_C11_THREAD, (void *(*)(void *))func, arg);
++	//XXX: attributes here vs on PS4, are they compatible?
++	int ret = pthread_create(thr, __ATTRP_C11_THREAD, (void *(*)(void *))func, arg);
+ 	switch (ret) {
+ 	case 0:      return thrd_success;
+ 	case EAGAIN: return thrd_nomem;
+diff --git a/src/thread/thrd_exit.c b/src/thread/thrd_exit.c
+index 9b291ae3..0de49d2c 100644
+--- a/src/thread/thrd_exit.c
++++ b/src/thread/thrd_exit.c
+@@ -4,5 +4,5 @@
+ 
+ _Noreturn void thrd_exit(int result)
+ {
+-	__pthread_exit((void*)(intptr_t)result);
++	pthread_exit((void*)(intptr_t)result);
+ }
+diff --git a/src/thread/thrd_join.c b/src/thread/thrd_join.c
+index 0d5fd302..21cb67a2 100644
+--- a/src/thread/thrd_join.c
++++ b/src/thread/thrd_join.c
+@@ -5,7 +5,7 @@
+ int thrd_join(thrd_t t, int *res)
+ {
+         void *pthread_res;
+-        __pthread_join(t, &pthread_res);
++        pthread_join(t, &pthread_res);
+         if (res) *res = (int)(intptr_t)pthread_res;
+         return thrd_success;
+ }
+diff --git a/src/thread/tss_create.c b/src/thread/tss_create.c
+index 6d6ef96b..2383c682 100644
+--- a/src/thread/tss_create.c
++++ b/src/thread/tss_create.c
+@@ -6,5 +6,5 @@ int tss_create(tss_t *tss, tss_dtor_t dtor)
+ 	/* Different error returns are possible. C glues them together into
+ 	 * just failure notification. Can't be optimized to a tail call,
+ 	 * unless thrd_error equals EAGAIN. */
+-	return __pthread_key_create(tss, dtor) ? thrd_error : thrd_success;
++	return pthread_key_create(tss, dtor) ? thrd_error : thrd_success;
+ }
+diff --git a/src/thread/tss_delete.c b/src/thread/tss_delete.c
+index 6f51b07e..b64f279d 100644
+--- a/src/thread/tss_delete.c
++++ b/src/thread/tss_delete.c
+@@ -3,5 +3,5 @@
+ 
+ void tss_delete(tss_t key)
+ {
+-	__pthread_key_delete(key);
++	pthread_key_delete(key);
+ }
+diff --git a/src/time/timer_delete.c b/src/time/timer_delete.c
+index 2f61d8e1..dffb9060 100644
+--- a/src/time/timer_delete.c
++++ b/src/time/timer_delete.c
+@@ -8,8 +8,7 @@ int timer_delete(timer_t t)
+ 		pthread_t td = (void *)((uintptr_t)t << 1);
+ 		a_store(&td->timer_id, td->timer_id | INT_MIN);
+ #ifdef PS4
+-		int thr_kill(long, int);
+-		thr_kill(td->tid, SIGTIMER);
++		pthread_kill(td, SIGTIMER);
+ #else
+ 		__syscall(SYS_tkill, td->tid, SIGTIMER);
+ #endif
+diff --git a/src/unistd/chown.c b/src/unistd/chown.c
+index 955174eb..c45fdd84 100644
+--- a/src/unistd/chown.c
++++ b/src/unistd/chown.c
+@@ -1,14 +1,20 @@
+ #include <unistd.h>
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int chown(const char *path, uid_t uid, gid_t gid)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ #ifdef SYS_chown
+ 	return syscall(SYS_chown, path, uid, gid);
+ #else
+ 	return syscall(SYS_fchownat, AT_FDCWD, path, uid, gid, 0);
+ #endif
++#endif
+ }
+ #endif
+diff --git a/src/unistd/fchdir.c b/src/unistd/fchdir.c
+index 6cf302ed..c8aa37fe 100644
+--- a/src/unistd/fchdir.c
++++ b/src/unistd/fchdir.c
+@@ -3,9 +3,13 @@
+ #include <fcntl.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int fchdir(int fd)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	int ret = __syscall(SYS_fchdir, fd);
+ 	if (ret != -EBADF || __syscall(SYS_fcntl, fd, F_GETFD) < 0)
+ 		return __syscall_ret(ret);
+@@ -13,5 +17,6 @@ int fchdir(int fd)
+ 	char buf[15+3*sizeof(int)];
+ 	__procfdname(buf, fd);
+ 	return syscall(SYS_chdir, buf);
++#endif
+ }
+ #endif
+diff --git a/src/unistd/fchown.c b/src/unistd/fchown.c
+index 03e00b11..9aebbcbc 100644
+--- a/src/unistd/fchown.c
++++ b/src/unistd/fchown.c
+@@ -3,9 +3,16 @@
+ #include <fcntl.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
++
+ int fchown(int fd, uid_t uid, gid_t gid)
+ {
++#ifdef PS4
++
++	errno = ENOSYS;
++	return -1;
++
++#else
+ 	int ret = __syscall(SYS_fchown, fd, uid, gid);
+ 	if (ret != -EBADF || __syscall(SYS_fcntl, fd, F_GETFD) < 0)
+ 		return __syscall_ret(ret);
+@@ -18,5 +25,7 @@ int fchown(int fd, uid_t uid, gid_t gid)
+ 	return syscall(SYS_fchownat, AT_FDCWD, buf, uid, gid, 0);
+ #endif
+ 
++#endif
+ }
++
+ #endif
+diff --git a/src/unistd/fchownat.c b/src/unistd/fchownat.c
+index f17ce006..ad0a6ab8 100644
+--- a/src/unistd/fchownat.c
++++ b/src/unistd/fchownat.c
+@@ -1,11 +1,17 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ 
+ int fchownat(int fd, const char *path, uid_t uid, gid_t gid, int flag)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_fchownat, fd, path, uid, gid, flag);
++#endif
+ }
+ 
+ #endif
+diff --git a/src/unistd/getcwd.c b/src/unistd/getcwd.c
+index 576c63f7..89134a71 100644
+--- a/src/unistd/getcwd.c
++++ b/src/unistd/getcwd.c
+@@ -15,11 +15,16 @@ char *getcwd(char *buf, size_t size)
+ 		return 0;
+ 	}
+ 	long ret;
+-#ifdef PS4 //only in libkernel_sys.sprx
++#ifdef PS4
++#ifdef PS4_LIBKERNEL_SYS
+ 	{
+ 		size_t __getcwd(char*, size_t);
+ 		ret = __getcwd(buf, size);
+ 	}
++#else
++	errno = ENOSYS;
++	return -1;
++#endif
+ #else
+ 	ret = syscall(SYS_getcwd, buf, size);
+ #endif
+diff --git a/src/unistd/lchown.c b/src/unistd/lchown.c
+index 2839c540..cfc6d494 100644
+--- a/src/unistd/lchown.c
++++ b/src/unistd/lchown.c
+@@ -1,14 +1,20 @@
+ #include <unistd.h>
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int lchown(const char *path, uid_t uid, gid_t gid)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ #ifdef SYS_lchown
+ 	return syscall(SYS_lchown, path, uid, gid);
+ #else
+ 	return syscall(SYS_fchownat, AT_FDCWD, path, uid, gid, AT_SYMLINK_NOFOLLOW);
+ #endif
++#endif
+ }
+ #endif
+diff --git a/src/unistd/link.c b/src/unistd/link.c
+index e3f08025..2cffd88a 100644
+--- a/src/unistd/link.c
++++ b/src/unistd/link.c
+@@ -1,14 +1,20 @@
+ #include <unistd.h>
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int link(const char *existing, const char *new)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ #ifdef SYS_link
+ 	return syscall(SYS_link, existing, new);
+ #else
+ 	return syscall(SYS_linkat, AT_FDCWD, existing, AT_FDCWD, new, 0);
+ #endif
++#endif
+ }
+ #endif
+diff --git a/src/unistd/linkat.c b/src/unistd/linkat.c
+index b0deb9f5..fb750f35 100644
+--- a/src/unistd/linkat.c
++++ b/src/unistd/linkat.c
+@@ -1,11 +1,17 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int linkat(int fd1, const char *existing, int fd2, const char *new, int flag)
+ {
+-#ifdef PS4 //only in libkernel_sys.sprx
++#ifdef PS4
++#ifndef PS4_LIBKERNEL_SYS
++	errno = ENOSYS;
++	return -1;
++#else
+ 	int __PS4_NID_BiHHifIvX88(int, const char*, int, const char*, int);
+ 	return __PS4_NID_BiHHifIvX88(fd1, existing, fd2, new, flag);
++#endif
+ #else
+ 	return syscall(SYS_linkat, fd1, existing, fd2, new, flag);
+ #endif
+diff --git a/src/unistd/readlink.c b/src/unistd/readlink.c
+index 2934207a..b1b16ee8 100644
+--- a/src/unistd/readlink.c
++++ b/src/unistd/readlink.c
+@@ -1,14 +1,20 @@
+ #include <unistd.h>
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ ssize_t readlink(const char *restrict path, char *restrict buf, size_t bufsize)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ #ifdef SYS_readlink
+ 	return syscall(SYS_readlink, path, buf, bufsize);
+ #else
+ 	return syscall(SYS_readlinkat, AT_FDCWD, path, buf, bufsize);
+ #endif
++#endif
+ }
+ #endif
+diff --git a/src/unistd/renameat.c b/src/unistd/renameat.c
+index ed86ffd2..97141c3a 100644
+--- a/src/unistd/renameat.c
++++ b/src/unistd/renameat.c
+@@ -1,13 +1,19 @@
+ #include <stdio.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int renameat(int oldfd, const char *old, int newfd, const char *new)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ #ifdef SYS_renameat
+ 	return syscall(SYS_renameat, oldfd, old, newfd, new);
+ #else
+ 	return syscall(SYS_renameat2, oldfd, old, newfd, new, 0);
+ #endif
++#endif
+ }
+ #endif
+diff --git a/src/unistd/setgid.c b/src/unistd/setgid.c
+index 2c091803..052f3c01 100644
+--- a/src/unistd/setgid.c
++++ b/src/unistd/setgid.c
+@@ -1,10 +1,14 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ #include "libc.h"
+ 
+-#ifndef PS4
+ int setgid(gid_t gid)
+ {
++#ifndef PS4
+ 	return __setxid(SYS_setgid, gid, 0, 0);
+-}
++#else
++	errno = ENOSYS;
++	return -1;
+ #endif
++}
+diff --git a/src/unistd/setpgid.c b/src/unistd/setpgid.c
+index 7ec774b9..86b614cf 100644
+--- a/src/unistd/setpgid.c
++++ b/src/unistd/setpgid.c
+@@ -1,9 +1,15 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int setpgid(pid_t pid, pid_t pgid)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_setpgid, pid, pgid);
++#endif
+ }
+ #endif
+diff --git a/src/unistd/setresuid.c b/src/unistd/setresuid.c
+index 8b64ae6b..1ee4a57a 100644
+--- a/src/unistd/setresuid.c
++++ b/src/unistd/setresuid.c
+@@ -6,7 +6,7 @@
+ 
+ int setresuid(uid_t ruid, uid_t euid, uid_t suid)
+ {
+-#ifdef PS4
++#ifndef PS4
+ 	return __setxid(SYS_setresuid, ruid, euid, suid);
+ #else
+ 	errno = ENOSYS;
+diff --git a/src/unistd/setsid.c b/src/unistd/setsid.c
+index a78c82cd..2dc0b8ae 100644
+--- a/src/unistd/setsid.c
++++ b/src/unistd/setsid.c
+@@ -1,9 +1,15 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ pid_t setsid(void)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_setsid);
++#endif
+ }
+ #endif
+diff --git a/src/unistd/symlink.c b/src/unistd/symlink.c
+index 7f290087..ae44afad 100644
+--- a/src/unistd/symlink.c
++++ b/src/unistd/symlink.c
+@@ -1,14 +1,20 @@
+ #include <unistd.h>
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int symlink(const char *existing, const char *new)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ #ifdef SYS_symlink
+ 	return syscall(SYS_symlink, existing, new);
+ #else
+ 	return syscall(SYS_symlinkat, existing, AT_FDCWD, new);
+ #endif
++#endif
+ }
+ #endif
+diff --git a/src/unistd/symlinkat.c b/src/unistd/symlinkat.c
+index eb1d5e9c..41a8aa94 100644
+--- a/src/unistd/symlinkat.c
++++ b/src/unistd/symlinkat.c
+@@ -1,9 +1,15 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int symlinkat(const char *existing, int fd, const char *new)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_symlinkat, existing, fd, new);
++#endif
+ }
+ #endif
+diff --git a/src/unistd/unlinkat.c b/src/unistd/unlinkat.c
+index 31654d39..41b6f12d 100644
+--- a/src/unistd/unlinkat.c
++++ b/src/unistd/unlinkat.c
+@@ -1,9 +1,15 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+-#ifndef PS4 //only in libkernel_sys.sprx
++#ifndef PS4_LIBKERNEL_SYS
+ int unlinkat(int fd, const char *path, int flag)
+ {
++#ifdef PS4
++	errno = ENOSYS;
++	return -1;
++#else
+ 	return syscall(SYS_unlinkat, fd, path, flag);
++#endif
+ }
+ #endif
+-- 
+2.52.0
+

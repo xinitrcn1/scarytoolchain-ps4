@@ -1,0 +1,51 @@
+From 59a1c7b4bf30f1c5f209c0a46c14794de40f473f Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 6 Aug 2020 14:59:17 -0700
+Subject: [PATCH 09/72] Updated pthread macros to match PS4 values
+
+---
+ include/pthread.h | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/include/pthread.h b/include/pthread.h
+index 0492f26a..c1b1e8c3 100644
+--- a/include/pthread.h
++++ b/include/pthread.h
+@@ -33,10 +33,10 @@ extern "C" {
+ #define PTHREAD_CREATE_JOINABLE 0
+ #define PTHREAD_CREATE_DETACHED 1
+ 
+-#define PTHREAD_MUTEX_NORMAL 0
+-#define PTHREAD_MUTEX_DEFAULT 0
+-#define PTHREAD_MUTEX_RECURSIVE 1
+-#define PTHREAD_MUTEX_ERRORCHECK 2
++#define PTHREAD_MUTEX_DEFAULT 1
++#define PTHREAD_MUTEX_ERRORCHECK 1
++#define PTHREAD_MUTEX_RECURSIVE 2
++#define PTHREAD_MUTEX_NORMAL 3
+ 
+ #define PTHREAD_MUTEX_STALLED 0
+ #define PTHREAD_MUTEX_ROBUST 1
+@@ -45,8 +45,8 @@ extern "C" {
+ #define PTHREAD_PRIO_INHERIT 1
+ #define PTHREAD_PRIO_PROTECT 2
+ 
+-#define PTHREAD_INHERIT_SCHED 0
+-#define PTHREAD_EXPLICIT_SCHED 1
++#define PTHREAD_EXPLICIT_SCHED 0
++#define PTHREAD_INHERIT_SCHED 4
+ 
+ #define PTHREAD_SCOPE_SYSTEM 0
+ #define PTHREAD_SCOPE_PROCESS 1
+@@ -66,7 +66,7 @@ extern "C" {
+ #define PTHREAD_CANCEL_MASKED 2
+ 
+ #define PTHREAD_CANCEL_DEFERRED 0
+-#define PTHREAD_CANCEL_ASYNCHRONOUS 1
++#define PTHREAD_CANCEL_ASYNCHRONOUS 2
+ 
+ #define PTHREAD_CANCELED ((void *)-1)
+ 
+-- 
+2.52.0
+

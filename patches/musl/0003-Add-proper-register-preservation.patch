@@ -1,0 +1,174 @@
+From 55b65f01d9c27a143474482a5678eccf938044c1 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Fri, 22 May 2020 01:46:04 -0700
+Subject: [PATCH 03/72] Add proper register preservation
+
+---
+ arch/ps4/syscall_arch.h | 74 ++++++++++++++++++++++++++++-------------
+ 1 file changed, 51 insertions(+), 23 deletions(-)
+
+diff --git a/arch/ps4/syscall_arch.h b/arch/ps4/syscall_arch.h
+index 4156a956..ced7185a 100644
+--- a/arch/ps4/syscall_arch.h
++++ b/arch/ps4/syscall_arch.h
+@@ -8,14 +8,18 @@ static __inline long __syscall0(long n)
+ 	__asm__ __volatile__
+ 	(
+ 		".intel_syntax\n\t"
++		"push r8\n\t"
++		"push r9\n\t"
+ 		"push r10\n\t"
+ 		"syscall\n\t"
+ 		"jnc syscallexit%=\n\t"
+ 		"neg rax\n\t"
+ 		"syscallexit%=:\n\t"
+-		"pop r10\n\t" : "=a"(ret) :
+-                                 "a"(n) :
+-                                 "rcx", "r11", "memory"
++		"pop r10\n\t"
++		"pop r9\n\t"
++		"pop r8\n\t" : "=a"(ret) :
++                               "a"(n) :
++                               "rcx", "r11", "memory"
+ 	);
+ 
+ 	return ret;
+@@ -28,14 +32,18 @@ static __inline long __syscall1(long n, long a1)
+ 	__asm__ __volatile__
+ 	(
+ 		".intel_syntax\n\t"
++		"push r8\n\t"
++		"push r9\n\t"
+ 		"push r10\n\t"
+ 		"syscall\n\t"
+ 		"jnc syscallexit%=\n\t"
+ 		"neg rax\n\t"
+ 		"syscallexit%=:\n\t"
+-		"pop r10\n\t" : "=a"(ret) :
+-                                 "a"(n), "D"(a1) :
+-                                 "rcx", "r11", "memory"
++		"pop r10\n\t"
++		"pop r9\n\t"
++		"pop r8\n\t" : "=a"(ret) :
++                               "a"(n), "D"(a1) :
++                               "rcx", "r11", "memory"
+ 	);
+ 
+ 	return ret;
+@@ -48,14 +56,18 @@ static __inline long __syscall2(long n, long a1, long a2)
+ 	__asm__ __volatile__
+ 	(
+ 		".intel_syntax\n\t"
++		"push r8\n\t"
++		"push r9\n\t"
+ 		"push r10\n\t"
+ 		"syscall\n\t"
+ 		"jnc syscallexit%=\n\t"
+ 		"neg rax\n\t"
+ 		"syscallexit%=:\n\t"
+-		"pop r10\n\t" : "=a"(ret) :
+-                                 "a"(n), "D"(a1), "S"(a2) :
+-                                 "rcx", "r11", "memory"
++		"pop r10\n\t"
++		"pop r9\n\t"
++		"pop r8\n\t" : "=a"(ret) :
++                               "a"(n), "D"(a1), "S"(a2) :
++                               "rcx", "r11", "memory"
+ 	);
+ 
+ 	return ret;
+@@ -68,14 +80,18 @@ static __inline long __syscall3(long n, long a1, long a2, long a3)
+ 	__asm__ __volatile__
+ 	(
+ 		".intel_syntax\n\t"
++		"push r8\n\t"
++		"push r9\n\t"
+ 		"push r10\n\t"
+ 		"syscall\n\t"
+ 		"jnc syscallexit%=\n\t"
+ 		"neg rax\n\t"
+ 		"syscallexit%=:\n\t"
+-		"pop r10\n\t" : "=a"(ret) :
+-                                 "a"(n), "D"(a1), "S"(a2), "d"(a3) :
+-                                 "rcx", "r11", "memory"
++		"pop r10\n\t"
++		"pop r9\n\t"
++		"pop r8\n\t" : "=a"(ret) :
++                               "a"(n), "D"(a1), "S"(a2), "d"(a3) :
++                               "rcx", "r11", "memory"
+ 	);
+ 
+ 	return ret;
+@@ -89,14 +105,18 @@ static __inline long __syscall4(long n, long a1, long a2, long a3, long a4)
+ 	__asm__ __volatile__
+ 	(
+ 		".intel_syntax\n\t"
++		"push r8\n\t"
++		"push r9\n\t"
+ 		"push r10\n\t"
+ 		"syscall\n\t"
+ 		"jnc syscallexit%=\n\t"
+ 		"neg rax\n\t"
+ 		"syscallexit%=:\n\t"
+-		"pop r10\n\t" : "=a"(ret) :
+-                                 "a"(n), "D"(a1), "S"(a2), "d"(a3), "r"(r10) :
+-                                 "rcx", "r11", "memory"
++		"pop r10\n\t"
++		"pop r9\n\t"
++		"pop r8\n\t" : "=a"(ret) :
++                               "a"(n), "D"(a1), "S"(a2), "d"(a3), "r"(r10) :
++                               "rcx", "r11", "memory"
+ 	);
+ 
+ 	return ret;
+@@ -111,15 +131,19 @@ static __inline long __syscall5(long n, long a1, long a2, long a3, long a4, long
+ 	__asm__ __volatile__
+ 	(
+ 		".intel_syntax\n\t"
++		"push r8\n\t"
++		"push r9\n\t"
+ 		"push r10\n\t"
+ 		"syscall\n\t"
+ 		"jnc syscallexit%=\n\t"
+ 		"neg rax\n\t"
+ 		"syscallexit%=:\n\t"
+-		"pop r10\n\t" : "=a"(ret) :
+-                                 "a"(n), "D"(a1), "S"(a2), "d"(a3),
+-                                     "r"(r10), "r"(r8) :
+-                                 "rcx", "r11", "memory"
++		"pop r10\n\t"
++		"pop r9\n\t"
++		"pop r8\n\t" : "=a"(ret) :
++                               "a"(n), "D"(a1), "S"(a2), "d"(a3),
++                                   "r"(r10), "r"(r8) :
++                               "rcx", "r11", "memory"
+ 	);
+ 
+ 	return ret;
+@@ -135,15 +159,19 @@ static __inline long __syscall6(long n, long a1, long a2, long a3, long a4, long
+ 	__asm__ __volatile__
+ 	(
+ 		".intel_syntax\n\t"
++		"push r8\n\t"
++		"push r9\n\t"
+ 		"push r10\n\t"
+ 		"syscall\n\t"
+ 		"jnc syscallexit%=\n\t"
+ 		"neg rax\n\t"
+ 		"syscallexit%=:\n\t"
+-		"pop r10\n\t" : "=a"(ret) :
+-                                 "a"(n), "D"(a1), "S"(a2), "d"(a3),
+-                                     "r"(r10), "r"(r8), "r"(r9) :
+-                                 "rcx", "r11", "memory"
++		"pop r10\n\t"
++		"pop r9\n\t"
++		"pop r8\n\t" : "=a"(ret) :
++                               "a"(n), "D"(a1), "S"(a2), "d"(a3),
++                                   "r"(r10), "r"(r8), "r"(r9) :
++                               "rcx", "r11", "memory"
+ 	);
+ 
+ 	return ret;
+-- 
+2.52.0
+

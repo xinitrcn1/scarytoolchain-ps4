@@ -1,0 +1,55 @@
+From 0ebc2d60d4103c0dbdd1e81a1a803a26bd6a8c50 Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Fri, 31 Dec 2021 22:16:12 +0300
+Subject: [PATCH 59/72] Add ENOTRECOVERABLE and EOWNERDEAD
+
+Although these were added in later FreeBSD versions, libcxx does reference them in
+their include files. I think it's easier to put them here than to patch LLVM, and
+adding error codes that just never get returned does not hurt.
+---
+ arch/ps4/bits/errno.h  | 16 ++++++++++++++++
+ src/errno/__strerror.h |  2 --
+ 2 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/arch/ps4/bits/errno.h b/arch/ps4/bits/errno.h
+index cb6ce22b..c2740c1a 100644
+--- a/arch/ps4/bits/errno.h
++++ b/arch/ps4/bits/errno.h
+@@ -124,3 +124,19 @@
+ #define	EMULTIHOP	90		/* Multihop attempted */
+ #define	ENOLINK		91		/* Link has been severed */
+ #define	EPROTO		92		/* Protocol error */
++
++#ifndef _POSIX_SOURCE
++#define	ENOTCAPABLE	93		/* Capabilities insufficient */
++#define	ECAPMODE	94		/* Not permitted in capability mode */
++
++/* These 3 are not yet present in FreeBSD version 9, but declaring them won't hurt, and will make for less patches in consumers. */
++#define	ENOTRECOVERABLE	95		/* State not recoverable */
++#define	EOWNERDEAD	96		/* Previous owner died */
++#define	EINTEGRITY	97		/* Integrity check failed */
++
++#endif /* _POSIX_SOURCE */
++
++#ifndef _POSIX_SOURCE
++#define	ELAST		97		/* Must be equal largest errno */
++#endif /* _POSIX_SOURCE */
++
+diff --git a/src/errno/__strerror.h b/src/errno/__strerror.h
+index 5e53528a..c32f4f44 100644
+--- a/src/errno/__strerror.h
++++ b/src/errno/__strerror.h
+@@ -61,10 +61,8 @@ E(EMLINK,       "Too many links")
+ E(ENOLCK,       "No locks available")
+ 
+ E(EDEADLK,      "Resource deadlock would occur")
+-#ifndef PS4
+ E(ENOTRECOVERABLE, "State not recoverable")
+ E(EOWNERDEAD,   "Previous owner died")
+-#endif
+ E(ECANCELED,    "Operation canceled")
+ E(ENOSYS,       "Function not implemented")
+ E(ENOMSG,       "No message of desired type")
+-- 
+2.52.0
+

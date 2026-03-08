@@ -1,0 +1,25 @@
+From 5b6fde33dc0d594fa253c8527a9b74905bd6300b Mon Sep 17 00:00:00 2001
+From: illusion0001 <37698908+illusion0001@users.noreply.github.com>
+Date: Sun, 24 Jul 2022 22:38:13 -0500
+Subject: [PATCH 66/72] types: `int wchar_t` to `unsigned short wchar_t`
+
+---
+ arch/ps4/bits/alltypes.h.in | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/ps4/bits/alltypes.h.in b/arch/ps4/bits/alltypes.h.in
+index 2e4b49cc..22ced784 100644
+--- a/arch/ps4/bits/alltypes.h.in
++++ b/arch/ps4/bits/alltypes.h.in
+@@ -6,7 +6,7 @@
+ #define __LONG_MAX 0x7fffffffffffffffL
+ 
+ #ifndef __cplusplus
+-TYPEDEF int wchar_t;
++TYPEDEF unsigned short wchar_t;
+ #endif
+ 
+ #if defined(__FLT_EVAL_METHOD__) && __FLT_EVAL_METHOD__ == 2
+-- 
+2.52.0
+

@@ -1,0 +1,131 @@
+From 0228b621d6c64f1946ba88b3d8b7767ad980e3d3 Mon Sep 17 00:00:00 2001
+From: Sergey Lisov <sleirsgoevy@gmail.com>
+Date: Fri, 9 Oct 2020 23:57:19 +0300
+Subject: [PATCH 21/72] Fix dynamic resolver
+
+---
+ include/netinet/in.h     |  2 +-
+ include/sys/socket.h     |  7 ++++---
+ src/network/res_msend.c  |  2 ++
+ src/network/resolvconf.c | 43 ++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 50 insertions(+), 4 deletions(-)
+
+diff --git a/include/netinet/in.h b/include/netinet/in.h
+index 24de2092..a8273f0e 100644
+--- a/include/netinet/in.h
++++ b/include/netinet/in.h
+@@ -15,7 +15,7 @@ struct in_addr { in_addr_t s_addr; };
+ 
+ struct sockaddr_in {
+ 	uint8_t sin_len;
+-	sa_family_t sin_family;
++	uint8_t sin_family;
+ 	in_port_t sin_port;
+ 	struct in_addr sin_addr;
+ 	uint8_t sin_zero[8];
+diff --git a/include/sys/socket.h b/include/sys/socket.h
+index 9543c5f9..c9b7afee 100644
+--- a/include/sys/socket.h
++++ b/include/sys/socket.h
+@@ -92,8 +92,8 @@ struct linger {
+ #define SOCK_PACKET    10
+ 
+ #ifndef SOCK_CLOEXEC
+-#define SOCK_CLOEXEC   02000000
+-#define SOCK_NONBLOCK  04000
++#define SOCK_CLOEXEC   0 // ps4
++#define SOCK_NONBLOCK  0 // ps4
+ #endif
+ 
+ #define PF_UNSPEC       0
+@@ -365,7 +365,8 @@ struct linger {
+ #define SCM_CREDENTIALS 0x02
+ 
+ struct sockaddr {
+-	sa_family_t sa_family;
++	unsigned char sa_len;
++	unsigned char sa_family;
+ 	char sa_data[14];
+ };
+ 
+diff --git a/src/network/res_msend.c b/src/network/res_msend.c
+index 3e018009..8d548164 100644
+--- a/src/network/res_msend.c
++++ b/src/network/res_msend.c
+@@ -56,6 +56,7 @@ int __res_msend_rc(int nqueries, const unsigned char *const *queries,
+ 		const struct address *iplit = &conf->ns[nns];
+ 		if (iplit->family == AF_INET) {
+ 			memcpy(&ns[nns].sin.sin_addr, iplit->addr, 4);
++			ns[nns].sin.sin_len = 0;
+ 			ns[nns].sin.sin_port = htons(53);
+ 			ns[nns].sin.sin_family = AF_INET;
+ 		} else {
+@@ -136,6 +137,7 @@ int __res_msend_rc(int nqueries, const unsigned char *const *queries,
+ 			if (rlen < 4) continue;
+ 
+ 			/* Ignore replies from addresses we didn't send to */
++			sa.sin.sin_len = 0;
+ 			for (j=0; j<nns && memcmp(ns+j, &sa, sl); j++);
+ 			if (j==nns) continue;
+ 
+diff --git a/src/network/resolvconf.c b/src/network/resolvconf.c
+index ceabf080..acc57fb9 100644
+--- a/src/network/resolvconf.c
++++ b/src/network/resolvconf.c
+@@ -6,6 +6,47 @@
+ #include <stdlib.h>
+ #include <netinet/in.h>
+ 
++#ifdef PS4
++
++/*
++The OpenOrbis toolchain links the static musl libc in such a way that only the
++functions used by a particular application are kept. This means that an
++application won't have to link to libSceNet if it doesn't use the dynamic
++resolver.
++*/
++
++typedef struct OrbisNetDnsInfo {
++	in_addr_t primary_dns;
++	in_addr_t secondary_dns;
++} OrbisNetDnsInfo;
++
++int sceNetGetDnsInfo(OrbisNetDnsInfo* tgt, int flags);
++
++int __get_resolv_conf(struct resolvconf *conf, char *search, size_t search_sz)
++{
++	conf->ndots = 1;
++	conf->timeout = 5;
++	conf->attempts = 2;
++	OrbisNetDnsInfo i;
++	int ndns = sceNetGetDnsInfo(&i, 0);
++	if(ndns < 0 || ndns > 2)
++		return -1;
++	conf->nns = ndns;
++	if(ndns >= 1) {
++		conf->ns[0].family = AF_INET;
++		conf->ns[0].scopeid = 0;
++		memcpy(&conf->ns[0].addr, &i.primary_dns, sizeof(i.primary_dns));
++	}
++	if(ndns >= 2) {
++		conf->ns[1].family = AF_INET;
++		conf->ns[1].scopeid = 0;
++		memcpy(&conf->ns[1].addr, &i.secondary_dns, sizeof(i.secondary_dns));
++	}
++	return 0;
++}
++
++#else
++
+ int __get_resolv_conf(struct resolvconf *conf, char *search, size_t search_sz)
+ {
+ 	char line[256];
+@@ -92,3 +133,5 @@ no_resolv_conf:
+ 
+ 	return 0;
+ }
++
++#endif
+-- 
+2.52.0
+

@@ -185,18 +185,26 @@ EOF
     rm mri.txt
 }
 
-gen_diffs() {
-    gen_diff_single() {
-        cd "$1"
-        git diff >"../$1.diff"
-        cd ..
-    }
+# gen_diffs() {
+#     gen_diff_single() {
+#         cd "$1"
+#         git diff >"../$1.diff"
+#         cd ..
+#     }
 
-    gen_diff_single create-fself
-    gen_diff_single create-gp4
-    gen_diff_single llvm-project
-    gen_diff_single LibOrbisPkg
-    gen_diff_single readoelf
+#     gen_diff_single create-fself
+#     gen_diff_single create-gp4
+#     gen_diff_single llvm-project
+#     gen_diff_single LibOrbisPkg
+#     gen_diff_single readoelf
+# }
+
+make_patches() {
+    cd "$WORK_PATH"
+    git -C musl format-patch 593caa456309714402ca4cb77c3770f4c24da9da
+    mv -v musl/*.patch patches/musl/
+
+
 }
 
 prepare_prefix
@@ -204,4 +212,4 @@ build_musl
 build_llvm
 #build_tools
 finish_prefix
-#gen_diffs
+#make_patches

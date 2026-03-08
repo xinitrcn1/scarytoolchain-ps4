@@ -1,0 +1,167 @@
+From 94c728ffda9e62acee255803587ef51d70d46666 Mon Sep 17 00:00:00 2001
+From: lizzie <lizzie@eden-emu.dev>
+Date: Sun, 8 Mar 2026 08:23:20 +0000
+Subject: [PATCH 72/72] build fixes, fix recursive_mutex
+
+---
+ include/alltypes.h.in          | 19 ++++++++++---------
+ src/network/lookup_ipliteral.c |  2 +-
+ src/thread/mtx_destroy.c       |  2 ++
+ src/thread/mtx_init.c          |  2 ++
+ src/thread/mtx_lock.c          |  2 ++
+ src/thread/mtx_timedlock.c     |  2 ++
+ src/thread/mtx_trylock.c       |  2 ++
+ src/thread/mtx_unlock.c        |  2 ++
+ 8 files changed, 23 insertions(+), 10 deletions(-)
+
+diff --git a/include/alltypes.h.in b/include/alltypes.h.in
+index 76962ef5..18115636 100644
+--- a/include/alltypes.h.in
++++ b/include/alltypes.h.in
+@@ -58,10 +58,10 @@ TYPEDEF struct __pthread * pthread_t;
+ TYPEDEF int pthread_once_t;
+ TYPEDEF unsigned pthread_key_t;
+ TYPEDEF int pthread_spinlock_t;
+-TYPEDEF struct { unsigned __attr; } pthread_mutexattr_t;
+-TYPEDEF struct { unsigned __attr; } pthread_condattr_t;
+-TYPEDEF struct { unsigned __attr; } pthread_barrierattr_t;
+-TYPEDEF struct { unsigned __attr[2]; } pthread_rwlockattr_t;
++TYPEDEF struct { unsigned long __attr; } pthread_mutexattr_t;
++TYPEDEF struct { unsigned long __attr; } pthread_condattr_t;
++TYPEDEF struct { unsigned long __attr; } pthread_barrierattr_t;
++TYPEDEF struct { unsigned long __attr[2]; } pthread_rwlockattr_t;
+ 
+ STRUCT _IO_FILE { char __x; };
+ TYPEDEF struct _IO_FILE FILE;
+@@ -81,12 +81,13 @@ TYPEDEF unsigned socklen_t;
+ TYPEDEF unsigned char sa_family_t;
+ 
+ TYPEDEF struct { union { int __i[sizeof(long)==8?14:9]; volatile int __vi[sizeof(long)==8?14:9]; unsigned long __s[sizeof(long)==8?7:9]; } __u; } pthread_attr_t;
+-TYPEDEF struct { union { int __i[sizeof(long)==8?10:6]; volatile int __vi[sizeof(long)==8?10:6]; volatile void *volatile __p[sizeof(long)==8?5:6]; } __u; } pthread_mutex_t;
+-TYPEDEF struct { union { int __i[sizeof(long)==8?10:6]; volatile int __vi[sizeof(long)==8?10:6]; volatile void *volatile __p[sizeof(long)==8?5:6]; } __u; } mtx_t;
+-TYPEDEF struct { union { int __i[12]; volatile int __vi[12]; void *__p[12*sizeof(int)/sizeof(void*)]; } __u; } pthread_cond_t;
++
++TYPEDEF unsigned long pthread_mutex_t;
++TYPEDEF unsigned long mtx_t;
++TYPEDEF unsigned long pthread_cond_t;
+ TYPEDEF struct { union { int __i[12]; volatile int __vi[12]; void *__p[12*sizeof(int)/sizeof(void*)]; } __u; } cnd_t;
+-TYPEDEF struct { union { int __i[sizeof(long)==8?14:8]; volatile int __vi[sizeof(long)==8?14:8]; void *__p[sizeof(long)==8?7:8]; } __u; } pthread_rwlock_t;
+-TYPEDEF struct { union { int __i[sizeof(long)==8?8:5]; volatile int __vi[sizeof(long)==8?8:5]; void *__p[sizeof(long)==8?4:5]; } __u; } pthread_barrier_t;
++TYPEDEF unsigned long pthread_rwlock_t;
++TYPEDEF unsigned long pthread_barrier_t;
+ 
+ #undef _Addr
+ #undef _Int64
+diff --git a/src/network/lookup_ipliteral.c b/src/network/lookup_ipliteral.c
+index 2fddab73..35c5d908 100644
+--- a/src/network/lookup_ipliteral.c
++++ b/src/network/lookup_ipliteral.c
+@@ -13,7 +13,7 @@ int __lookup_ipliteral(struct address buf[static 1], const char *name, int famil
+ {
+ 	struct in_addr a4;
+ 	struct in6_addr a6;
+-	if (__inet_aton(name, &a4) > 0) {
++	if (inet_aton(name, &a4) > 0) {
+ 		if (family == AF_INET6) /* wrong family */
+ 			return EAI_NONAME;
+ 		memcpy(&buf[0].addr, &a4, sizeof a4);
+diff --git a/src/thread/mtx_destroy.c b/src/thread/mtx_destroy.c
+index 40a08999..97e681b6 100644
+--- a/src/thread/mtx_destroy.c
++++ b/src/thread/mtx_destroy.c
+@@ -1,5 +1,7 @@
+ #include <threads.h>
+ 
++#ifndef PS4
+ void mtx_destroy(mtx_t *mtx)
+ {
+ }
++#endif
+diff --git a/src/thread/mtx_init.c b/src/thread/mtx_init.c
+index 4826f76b..0f3712ea 100644
+--- a/src/thread/mtx_init.c
++++ b/src/thread/mtx_init.c
+@@ -1,6 +1,7 @@
+ #include "pthread_impl.h"
+ #include <threads.h>
+ 
++#ifndef PS4
+ int mtx_init(mtx_t *m, int type)
+ {
+ 	*m = (mtx_t){
+@@ -8,3 +9,4 @@ int mtx_init(mtx_t *m, int type)
+ 	};
+ 	return thrd_success;
+ }
++#endif
+diff --git a/src/thread/mtx_lock.c b/src/thread/mtx_lock.c
+index 5c2415c1..53cad058 100644
+--- a/src/thread/mtx_lock.c
++++ b/src/thread/mtx_lock.c
+@@ -1,6 +1,7 @@
+ #include "pthread_impl.h"
+ #include <threads.h>
+ 
++#ifndef PS4
+ int mtx_lock(mtx_t *m)
+ {
+ 	if (m->_m_type == PTHREAD_MUTEX_NORMAL && !a_cas(&m->_m_lock, 0, EBUSY))
+@@ -10,3 +11,4 @@ int mtx_lock(mtx_t *m)
+ 	 * for return values. */
+ 	return mtx_timedlock(m, 0);
+ }
++#endif
+diff --git a/src/thread/mtx_timedlock.c b/src/thread/mtx_timedlock.c
+index 38880245..032ae69e 100644
+--- a/src/thread/mtx_timedlock.c
++++ b/src/thread/mtx_timedlock.c
+@@ -2,6 +2,7 @@
+ #include <pthread.h>
+ #include <errno.h>
+ 
++#ifndef PS4
+ int mtx_timedlock(mtx_t *restrict m, const struct timespec *restrict ts)
+ {
+ 	int ret = pthread_mutex_timedlock((pthread_mutex_t *)m, ts);
+@@ -11,3 +12,4 @@ int mtx_timedlock(mtx_t *restrict m, const struct timespec *restrict ts)
+ 	case ETIMEDOUT: return thrd_timedout;
+ 	}
+ }
++#endif
+diff --git a/src/thread/mtx_trylock.c b/src/thread/mtx_trylock.c
+index ef99dfbc..89aba115 100644
+--- a/src/thread/mtx_trylock.c
++++ b/src/thread/mtx_trylock.c
+@@ -1,6 +1,7 @@
+ #include "pthread_impl.h"
+ #include <threads.h>
+ 
++#ifndef PS4
+ int mtx_trylock(mtx_t *m)
+ {
+ 	if (m->_m_type == PTHREAD_MUTEX_NORMAL)
+@@ -13,3 +14,4 @@ int mtx_trylock(mtx_t *m)
+ 	case EBUSY: return thrd_busy;
+ 	}
+ }
++#endif
+diff --git a/src/thread/mtx_unlock.c b/src/thread/mtx_unlock.c
+index e49a8c75..4d08b30e 100644
+--- a/src/thread/mtx_unlock.c
++++ b/src/thread/mtx_unlock.c
+@@ -1,6 +1,7 @@
+ #include <threads.h>
+ #include <pthread.h>
+ 
++#ifndef PS4
+ int mtx_unlock(mtx_t *mtx)
+ {
+ 	/* The only cases where pthread_mutex_unlock can return an
+@@ -8,3 +9,4 @@ int mtx_unlock(mtx_t *mtx)
+ 	 * assume it does not return an error and simply tail call. */
+ 	return pthread_mutex_unlock((pthread_mutex_t *)mtx);
+ }
++#endif
+-- 
+2.52.0
+

@@ -1,0 +1,277 @@
+From d6845cd1bb0acac93460ace05dba55ae59aea551 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Wed, 24 Jun 2020 11:17:05 -0700
+Subject: [PATCH 04/72] Update PS4 CRT
+
+---
+ arch/ps4/crt_arch.h     |   8 +--
+ arch/ps4/syscall_arch.h | 135 +++++++++++-----------------------------
+ crt/crt1.c              |   4 ++
+ 3 files changed, 43 insertions(+), 104 deletions(-)
+
+diff --git a/arch/ps4/crt_arch.h b/arch/ps4/crt_arch.h
+index 6d124aaf..84ea318b 100644
+--- a/arch/ps4/crt_arch.h
++++ b/arch/ps4/crt_arch.h
+@@ -1,4 +1,4 @@
+-/*__asm__(
++__asm__(
+ ".text \n"
+ ".global " START " \n"
+ START ": \n"
+@@ -9,9 +9,9 @@ START ": \n"
+ "	lea _DYNAMIC(%rip),%rsi \n"
+ "	andq $-16,%rsp \n"
+ "	call " START "_ps4_c \n"
+-);*/
++);
+ 
+-__asm__(
++/*__asm__(
+ ".intel_syntax noprefix \n"
+ ".global " START " \n"
+ START ": \n"
+@@ -25,7 +25,7 @@ START ": \n"
+ "mov r11d, eax \n"
+ "mov edi, r11d \n"
+ "call exit \n"
+-);
++);*/
+ 
+ // sceLibcParam
+ __asm__(
+diff --git a/arch/ps4/syscall_arch.h b/arch/ps4/syscall_arch.h
+index ced7185a..ee15431a 100644
+--- a/arch/ps4/syscall_arch.h
++++ b/arch/ps4/syscall_arch.h
+@@ -4,177 +4,112 @@
+ static __inline long __syscall0(long n)
+ {
+ 	unsigned long ret;
++	char iserror;
+ 
+ 	__asm__ __volatile__
+ 	(
+-		".intel_syntax\n\t"
+-		"push r8\n\t"
+-		"push r9\n\t"
+-		"push r10\n\t"
+-		"syscall\n\t"
+-		"jnc syscallexit%=\n\t"
+-		"neg rax\n\t"
+-		"syscallexit%=:\n\t"
+-		"pop r10\n\t"
+-		"pop r9\n\t"
+-		"pop r8\n\t" : "=a"(ret) :
+-                               "a"(n) :
+-                               "rcx", "r11", "memory"
++		"syscall" : "=a"(ret), "=@ccc"(iserror) :
++                            "a"(n) :
++                            "rcx", "r8", "r9", "r10", "r11", "memory"
+ 	);
+ 
+-	return ret;
++	return iserror ? -ret : ret;
+ }
+ 
+ static __inline long __syscall1(long n, long a1)
+ {
+ 	unsigned long ret;
++	char iserror;
+ 
+ 	__asm__ __volatile__
+ 	(
+-		".intel_syntax\n\t"
+-		"push r8\n\t"
+-		"push r9\n\t"
+-		"push r10\n\t"
+-		"syscall\n\t"
+-		"jnc syscallexit%=\n\t"
+-		"neg rax\n\t"
+-		"syscallexit%=:\n\t"
+-		"pop r10\n\t"
+-		"pop r9\n\t"
+-		"pop r8\n\t" : "=a"(ret) :
+-                               "a"(n), "D"(a1) :
+-                               "rcx", "r11", "memory"
++		"syscall" : "=a"(ret), "=@ccc"(iserror) :
++                            "a"(n), "D"(a1) :
++                            "rcx", "r8", "r9", "r10", "r11", "memory"
+ 	);
+ 
+-	return ret;
++	return iserror ? -ret : ret;
+ }
+ 
+ static __inline long __syscall2(long n, long a1, long a2)
+ {
+ 	unsigned long ret;
++	char iserror;
+ 
+ 	__asm__ __volatile__
+ 	(
+-		".intel_syntax\n\t"
+-		"push r8\n\t"
+-		"push r9\n\t"
+-		"push r10\n\t"
+-		"syscall\n\t"
+-		"jnc syscallexit%=\n\t"
+-		"neg rax\n\t"
+-		"syscallexit%=:\n\t"
+-		"pop r10\n\t"
+-		"pop r9\n\t"
+-		"pop r8\n\t" : "=a"(ret) :
+-                               "a"(n), "D"(a1), "S"(a2) :
+-                               "rcx", "r11", "memory"
++		"syscall" : "=a"(ret), "=@ccc"(iserror) :
++                            "a"(n), "D"(a1), "S"(a2) :
++                            "rcx", "r8", "r9", "r10", "r11", "memory"
+ 	);
+ 
+-	return ret;
++	return iserror ? -ret : ret;
+ }
+ 
+ static __inline long __syscall3(long n, long a1, long a2, long a3)
+ {
+ 	unsigned long ret;
++	char iserror;
+ 
+ 	__asm__ __volatile__
+ 	(
+-		".intel_syntax\n\t"
+-		"push r8\n\t"
+-		"push r9\n\t"
+-		"push r10\n\t"
+-		"syscall\n\t"
+-		"jnc syscallexit%=\n\t"
+-		"neg rax\n\t"
+-		"syscallexit%=:\n\t"
+-		"pop r10\n\t"
+-		"pop r9\n\t"
+-		"pop r8\n\t" : "=a"(ret) :
+-                               "a"(n), "D"(a1), "S"(a2), "d"(a3) :
+-                               "rcx", "r11", "memory"
++		"syscall" : "=a"(ret), "=@ccc"(iserror) :
++                            "a"(n), "D"(a1), "S"(a2), "d"(a3) :
++                            "rcx", "r8", "r9", "r10", "r11", "memory"
+ 	);
+ 
+-	return ret;
++	return iserror ? -ret : ret;
+ }
+ 
+ static __inline long __syscall4(long n, long a1, long a2, long a3, long a4)
+ {
+ 	unsigned long ret;
++	char iserror;
+ 	register long r10 __asm__("r10") = a4;
+ 	
+ 	__asm__ __volatile__
+ 	(
+-		".intel_syntax\n\t"
+-		"push r8\n\t"
+-		"push r9\n\t"
+-		"push r10\n\t"
+-		"syscall\n\t"
+-		"jnc syscallexit%=\n\t"
+-		"neg rax\n\t"
+-		"syscallexit%=:\n\t"
+-		"pop r10\n\t"
+-		"pop r9\n\t"
+-		"pop r8\n\t" : "=a"(ret) :
+-                               "a"(n), "D"(a1), "S"(a2), "d"(a3), "r"(r10) :
+-                               "rcx", "r11", "memory"
++		"syscall" : "=a"(ret), "=@ccc"(iserror), "+r"(r10) :
++                            "a"(n), "D"(a1), "S"(a2), "d"(a3) :
++                            "rcx", "r8", "r9", "r11", "memory"
+ 	);
+ 
+-	return ret;
++	return iserror ? -ret : ret;
+ }
+ 
+ static __inline long __syscall5(long n, long a1, long a2, long a3, long a4, long a5)
+ {
+ 	unsigned long ret;
++	char iserror;
+ 	register long r10 __asm__("r10") = a4;
+ 	register long r8 __asm__("r8") = a5;
+ 
+ 	__asm__ __volatile__
+ 	(
+-		".intel_syntax\n\t"
+-		"push r8\n\t"
+-		"push r9\n\t"
+-		"push r10\n\t"
+-		"syscall\n\t"
+-		"jnc syscallexit%=\n\t"
+-		"neg rax\n\t"
+-		"syscallexit%=:\n\t"
+-		"pop r10\n\t"
+-		"pop r9\n\t"
+-		"pop r8\n\t" : "=a"(ret) :
+-                               "a"(n), "D"(a1), "S"(a2), "d"(a3),
+-                                   "r"(r10), "r"(r8) :
+-                               "rcx", "r11", "memory"
++		"syscall" : "=a"(ret), "=@ccc"(iserror), "+r"(r10), "+r"(r8) :
++                            "a"(n), "D"(a1), "S"(a2), "d"(a3) :
++                            "rcx", "r9", "r11", "memory"
+ 	);
+ 
+-	return ret;
++	return iserror ? -ret : ret;
+ }
+ 
+ static __inline long __syscall6(long n, long a1, long a2, long a3, long a4, long a5, long a6)
+ {
+ 	unsigned long ret;
++	char iserror;
+ 	register long r10 __asm__("r10") = a4;
+ 	register long r8 __asm__("r8") = a5;
+ 	register long r9 __asm__("r9") = a6;
+ 
+ 	__asm__ __volatile__
+ 	(
+-		".intel_syntax\n\t"
+-		"push r8\n\t"
+-		"push r9\n\t"
+-		"push r10\n\t"
+-		"syscall\n\t"
+-		"jnc syscallexit%=\n\t"
+-		"neg rax\n\t"
+-		"syscallexit%=:\n\t"
+-		"pop r10\n\t"
+-		"pop r9\n\t"
+-		"pop r8\n\t" : "=a"(ret) :
+-                               "a"(n), "D"(a1), "S"(a2), "d"(a3),
+-                                   "r"(r10), "r"(r8), "r"(r9) :
+-                               "rcx", "r11", "memory"
++		"syscall" : "=a"(ret), "=@ccc"(iserror), "+r"(r10), "+r"(r8), "+r"(r9) :
++                            "a"(n), "D"(a1), "S"(a2), "d"(a3) :
++                            "rcx", "r11", "memory"
+ 	);
+ 
+-	return ret;
++	return iserror ? -ret : ret;
+ }
+ 
+ #define VDSO_USEFUL
+diff --git a/crt/crt1.c b/crt/crt1.c
+index 8fe8ab5d..6ef81809 100644
+--- a/crt/crt1.c
++++ b/crt/crt1.c
+@@ -8,6 +8,10 @@
+ int main();
+ weak void _init();
+ weak void _fini();
++weak void __init_array_start();
++weak void __init_array_end();
++weak void __fini_array_start();
++weak void __fini_array_end();
+ int __libc_start_main(int (*)(), int, char **,
+ 	void (*)(), void(*)(), void(*)());
+ 
+-- 
+2.52.0
+

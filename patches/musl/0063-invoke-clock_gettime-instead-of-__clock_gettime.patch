@@ -1,0 +1,44 @@
+From ffe153944ac330f541cb30f06c041e9f829e9e03 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
+Date: Mon, 24 Jan 2022 21:08:00 +0100
+Subject: [PATCH 63/72] invoke clock_gettime() instead of __clock_gettime()
+
+---
+ src/time/clock.c        | 4 ++++
+ src/time/timespec_get.c | 4 ++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/src/time/clock.c b/src/time/clock.c
+index 6724012b..7202108e 100644
+--- a/src/time/clock.c
++++ b/src/time/clock.c
+@@ -5,7 +5,11 @@ clock_t clock()
+ {
+ 	struct timespec ts;
+ 
++#ifndef PS4
+ 	if (__clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts))
++#else
++	if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts))
++#endif
+ 		return -1;
+ 
+ 	if (ts.tv_sec > LONG_MAX/1000000
+diff --git a/src/time/timespec_get.c b/src/time/timespec_get.c
+index 40ea9c1c..d9ff4eca 100644
+--- a/src/time/timespec_get.c
++++ b/src/time/timespec_get.c
+@@ -5,6 +5,10 @@
+ int timespec_get(struct timespec * ts, int base)
+ {
+ 	if (base != TIME_UTC) return 0;
++#ifndef PS4
+ 	int ret = __clock_gettime(CLOCK_REALTIME, ts);
++#else
++	int ret = clock_gettime(CLOCK_REALTIME, ts);
++#endif
+ 	return ret < 0 ? 0 : base;
+ }
+-- 
+2.52.0
+

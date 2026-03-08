@@ -1,0 +1,25 @@
+From 3891a64905afb78e0701bdcce5c9660977e63766 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 2 Dec 2021 17:36:46 -0500
+Subject: [PATCH 33/72] Update __stdio_write.c
+
+---
+ src/stdio/__stdio_write.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/stdio/__stdio_write.c b/src/stdio/__stdio_write.c
+index ba7516d6..7f0fb9a5 100644
+--- a/src/stdio/__stdio_write.c
++++ b/src/stdio/__stdio_write.c
+@@ -14,7 +14,7 @@ static ssize_t _writev(int fd, const struct iovec* iov, int iovcnt)
+ 
+ #endif
+ 
+-static ssize_t _writev_ps4(int fd, const struct iovec* iov, int iovcnt)
++static ssize_t _writev_ps4(int fd, const struct iovec** iov, int iovcnt)
+ {
+ 	ssize_t total, i;
+ 	
+-- 
+2.52.0
+

@@ -1,0 +1,23 @@
+From 064001567e0da3b24b6b998bfe88313f70c27229 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 8 Oct 2020 21:41:03 -0700
+Subject: [PATCH 19/72] Fix thread safety
+
+---
+ crt/ps4/crt1.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/crt/ps4/crt1.c b/crt/ps4/crt1.c
+index 15d7b9cd..e147cac4 100644
+--- a/crt/ps4/crt1.c
++++ b/crt/ps4/crt1.c
+@@ -18,5 +18,6 @@ void _start_ps4_c(long *p)
+ {
+ 	int argc = p[0];
+ 	char **argv = (void *)(p+1);
++	libc.threads_minus_1 = 1;
+ 	__libc_start_main(main, argc, argv, _init, _fini, 0);
+ }
+-- 
+2.52.0
+

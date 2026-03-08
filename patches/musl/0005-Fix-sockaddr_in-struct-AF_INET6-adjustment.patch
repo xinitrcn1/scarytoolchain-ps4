@@ -1,0 +1,56 @@
+From 3ddae3973e1b6cdaa9be2f55967460882b8fefeb Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Sat, 1 Aug 2020 14:22:20 -0700
+Subject: [PATCH 05/72] Fix sockaddr_in struct + AF_INET6 adjustment
+
+---
+ include/netinet/in.h | 10 ++++++++++
+ include/sys/socket.h |  4 ++++
+ 2 files changed, 14 insertions(+)
+
+diff --git a/include/netinet/in.h b/include/netinet/in.h
+index 103d2e04..4f556074 100644
+--- a/include/netinet/in.h
++++ b/include/netinet/in.h
+@@ -13,12 +13,22 @@ typedef uint16_t in_port_t;
+ typedef uint32_t in_addr_t;
+ struct in_addr { in_addr_t s_addr; };
+ 
++#ifdef PS4
+ struct sockaddr_in {
++	uint8_t sin_len;
+ 	sa_family_t sin_family;
+ 	in_port_t sin_port;
+ 	struct in_addr sin_addr;
+ 	uint8_t sin_zero[8];
+ };
++#else
++struct sockaddr_in {
++	sa_family_t sin_family;
++	in_port_t sin_port;
++	struct in_addr sin_addr;
++	uint8_t sin_zero[8];
++};
++#endif
+ 
+ struct in6_addr {
+ 	union {
+diff --git a/include/sys/socket.h b/include/sys/socket.h
+index 38f5bb17..56c8e40d 100644
+--- a/include/sys/socket.h
++++ b/include/sys/socket.h
+@@ -108,7 +108,11 @@ struct linger {
+ #define PF_BRIDGE       7
+ #define PF_ATMPVC       8
+ #define PF_X25          9
++#ifdef PS4
++#define PF_INET6        28
++#else
+ #define PF_INET6        10
++#endif
+ #define PF_ROSE         11
+ #define PF_DECnet       12
+ #define PF_NETBEUI      13
+-- 
+2.52.0
+

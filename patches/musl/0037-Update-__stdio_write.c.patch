@@ -1,0 +1,31 @@
+From 644df6a7b591f7aca258c4702c7f271dd18a65d8 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 2 Dec 2021 18:48:55 -0500
+Subject: [PATCH 37/72] Update __stdio_write.c
+
+---
+ src/stdio/__stdio_write.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/stdio/__stdio_write.c b/src/stdio/__stdio_write.c
+index 6985eced..07f76fe5 100644
+--- a/src/stdio/__stdio_write.c
++++ b/src/stdio/__stdio_write.c
+@@ -26,11 +26,11 @@ static ssize_t _writev_ps4(int fd, const struct iovec* iov, int iovcnt)
+ 		return -1;
+ 	
+ 	for (i = 0, total = 0; i < iovcnt; i++) {
+-		if (!(iov[i]->iov_base))
++		if (!(iov[i].iov_base))
+ 			return -1;
+ 		
+-		_write(fd, iov[i]->iov_base, iov[i]->iov_len);
+-		total += iov[i]->iov_len;
++		_write(fd, iov[i].iov_base, iov[i].iov_len);
++		total += iov[i].iov_len;
+ 	}
+ 	
+ 	return total;
+-- 
+2.52.0
+

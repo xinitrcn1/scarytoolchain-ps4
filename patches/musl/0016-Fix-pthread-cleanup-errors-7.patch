@@ -1,0 +1,30 @@
+From c08c05934c5105dbc4ca912e056e84f40679c2db Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 8 Oct 2020 00:44:22 -0700
+Subject: [PATCH 16/72] Fix pthread cleanup errors #7
+
+---
+ include/pthread.h | 7 ++-----
+ 1 file changed, 2 insertions(+), 5 deletions(-)
+
+diff --git a/include/pthread.h b/include/pthread.h
+index c1b1e8c3..41368960 100644
+--- a/include/pthread.h
++++ b/include/pthread.h
+@@ -209,11 +209,8 @@ struct __ptcb {
+ 	struct __ptcb *__next;
+ };
+ 
+-void _pthread_cleanup_push(struct __ptcb *, void (*)(void *), void *);
+-void _pthread_cleanup_pop(struct __ptcb *, int);
+-
+-#define pthread_cleanup_push(f, x) do { struct __ptcb __cb; _pthread_cleanup_push(&__cb, f, x);
+-#define pthread_cleanup_pop(r) _pthread_cleanup_pop(&__cb, (r)); } while(0)
++void pthread_cleanup_push(struct __ptcb *, void (*)(void *), void *);
++void pthread_cleanup_pop(struct __ptcb *, int);
+ 
+ #ifdef _GNU_SOURCE
+ struct cpu_set_t;
+-- 
+2.52.0
+

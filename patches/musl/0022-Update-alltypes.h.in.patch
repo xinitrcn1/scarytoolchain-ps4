@@ -1,0 +1,27 @@
+From e5582cef76efbe1d671c6f58d71536ebc31ec671 Mon Sep 17 00:00:00 2001
+From: David Miller <dmiller423@gmail.com>
+Date: Sat, 2 Jan 2021 21:14:32 -0500
+Subject: [PATCH 22/72] Update alltypes.h.in
+
+---
+ include/alltypes.h.in | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/include/alltypes.h.in b/include/alltypes.h.in
+index d9ff462e..df53f74b 100644
+--- a/include/alltypes.h.in
++++ b/include/alltypes.h.in
+@@ -27,8 +27,8 @@ TYPEDEF unsigned _Int64 uintmax_t;
+ TYPEDEF unsigned mode_t;
+ TYPEDEF unsigned _Reg nlink_t;
+ TYPEDEF _Int64 off_t;
+-TYPEDEF unsigned _Int64 ino_t;
+-TYPEDEF unsigned _Int64 dev_t;
++TYPEDEF unsigned int ino_t;
++TYPEDEF unsigned int dev_t;
+ TYPEDEF long blksize_t;
+ TYPEDEF _Int64 blkcnt_t;
+ TYPEDEF unsigned _Int64 fsblkcnt_t;
+-- 
+2.52.0
+

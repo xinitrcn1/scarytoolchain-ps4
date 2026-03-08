@@ -1,0 +1,27 @@
+From 2ab5d281164032ef9c001df32abac32f68568967 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 8 Oct 2020 00:52:32 -0700
+Subject: [PATCH 18/72] Fix pthread push pop prototypes
+
+---
+ include/pthread.h | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/include/pthread.h b/include/pthread.h
+index 41368960..dd96ecdb 100644
+--- a/include/pthread.h
++++ b/include/pthread.h
+@@ -209,8 +209,8 @@ struct __ptcb {
+ 	struct __ptcb *__next;
+ };
+ 
+-void pthread_cleanup_push(struct __ptcb *, void (*)(void *), void *);
+-void pthread_cleanup_pop(struct __ptcb *, int);
++void pthread_cleanup_push(void (*)(void *), void *);
++void pthread_cleanup_pop(int);
+ 
+ #ifdef _GNU_SOURCE
+ struct cpu_set_t;
+-- 
+2.52.0
+

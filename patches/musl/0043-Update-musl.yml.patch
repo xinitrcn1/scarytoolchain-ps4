@@ -1,0 +1,29 @@
+From 30c3c998e6a75e9c043d79c3c14978da5c6a3639 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Mon, 13 Dec 2021 22:03:55 -0500
+Subject: [PATCH 43/72] Update musl.yml
+
+---
+ .github/workflows/musl.yml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/.github/workflows/musl.yml b/.github/workflows/musl.yml
+index ccc22447..82ab6bcf 100644
+--- a/.github/workflows/musl.yml
++++ b/.github/workflows/musl.yml
+@@ -36,10 +36,10 @@ jobs:
+       uses: actions/upload-artifact@v2
+       with:
+         name: lib.tar.gz
+-        path: /ps4/lib.tar.gz
++        path: ps4/lib.tar.gz
+     
+     - name: Upload include/
+       uses: actions/upload-artifact@v2
+       with:
+         name: include.tar.gz
+-        path: /ps4/include.tar.gz
++        path: ps4/include.tar.gz
+-- 
+2.52.0
+

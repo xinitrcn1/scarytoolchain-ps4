@@ -1,0 +1,31 @@
+From d148a965f18586c4fdd5468571fe052fff154817 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Tue, 21 Dec 2021 05:38:09 -0500
+Subject: [PATCH 53/72] Update byteswap.h
+
+---
+ include/byteswap.h | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/include/byteswap.h b/include/byteswap.h
+index 00b9df3c..928be2b3 100644
+--- a/include/byteswap.h
++++ b/include/byteswap.h
+@@ -11,12 +11,12 @@ static __inline uint16_t __bswap_16(uint16_t __x)
+ 
+ static __inline uint32_t __bswap_32(uint32_t __x)
+ {
+-	return __x>>24 | __x>>8&0xff00 | __x<<8&0xff0000 | __x<<24;
++	return __x>>24 | (__x>>8&0xff00) | (__x<<8&0xff0000) | __x<<24;
+ }
+ 
+ static __inline uint64_t __bswap_64(uint64_t __x)
+ {
+-	return __bswap_32(__x)+0ULL<<32 | __bswap_32(__x>>32);
++	return (__bswap_32(__x)+0ULL)<<32 | __bswap_32(__x>>32);
+ }
+ 
+ #define bswap_16(x) __bswap_16(x)
+-- 
+2.52.0
+

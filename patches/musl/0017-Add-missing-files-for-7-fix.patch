@@ -1,0 +1,18 @@
+From a061c9b1f8298e7d477a9acdb27b86633ef8186a Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 8 Oct 2020 00:47:55 -0700
+Subject: [PATCH 17/72] Add missing files for #7 fix
+
+---
+ src/thread/ps4/pthread_cleanup_push.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/thread/ps4/pthread_cleanup_push.c b/src/thread/ps4/pthread_cleanup_push.c
+index e69de29b..6dc31a8c 100644
+--- a/src/thread/ps4/pthread_cleanup_push.c
++++ b/src/thread/ps4/pthread_cleanup_push.c
+@@ -0,0 +1 @@
++// To be dynamic linked with libkernel
+-- 
+2.52.0
+

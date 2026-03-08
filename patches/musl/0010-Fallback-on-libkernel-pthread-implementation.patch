@@ -1,0 +1,436 @@
+From 3e94b0854c25fae1bf059cd954a510e75d7b4769 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Thu, 6 Aug 2020 17:22:59 -0700
+Subject: [PATCH 10/72] Fallback on libkernel pthread implementation
+
+---
+ src/thread/ps4/pthread_atfork.c                 | 0
+ src/thread/ps4/pthread_attr_destroy.c           | 0
+ src/thread/ps4/pthread_attr_get.c               | 0
+ src/thread/ps4/pthread_attr_init.c              | 0
+ src/thread/ps4/pthread_attr_setdetachstate.c    | 0
+ src/thread/ps4/pthread_attr_setguardsize.c      | 0
+ src/thread/ps4/pthread_attr_setinheritsched.c   | 0
+ src/thread/ps4/pthread_attr_setschedparam.c     | 0
+ src/thread/ps4/pthread_attr_setschedpolicy.c    | 0
+ src/thread/ps4/pthread_attr_setscope.c          | 0
+ src/thread/ps4/pthread_attr_setstack.c          | 0
+ src/thread/ps4/pthread_attr_setstacksize.c      | 0
+ src/thread/ps4/pthread_barrier_destroy.c        | 0
+ src/thread/ps4/pthread_barrier_init.c           | 0
+ src/thread/ps4/pthread_barrier_wait.c           | 0
+ src/thread/ps4/pthread_barrierattr_destroy.c    | 0
+ src/thread/ps4/pthread_barrierattr_init.c       | 0
+ src/thread/ps4/pthread_barrierattr_setpshared.c | 0
+ src/thread/ps4/pthread_cancel.c                 | 0
+ src/thread/ps4/pthread_cleanup_push.c           | 0
+ src/thread/ps4/pthread_cond_broadcast.c         | 0
+ src/thread/ps4/pthread_cond_destroy.c           | 0
+ src/thread/ps4/pthread_cond_init.c              | 0
+ src/thread/ps4/pthread_cond_signal.c            | 0
+ src/thread/ps4/pthread_cond_timedwait.c         | 0
+ src/thread/ps4/pthread_cond_wait.c              | 0
+ src/thread/ps4/pthread_condattr_destroy.c       | 0
+ src/thread/ps4/pthread_condattr_init.c          | 0
+ src/thread/ps4/pthread_condattr_setclock.c      | 0
+ src/thread/ps4/pthread_condattr_setpshared.c    | 0
+ src/thread/ps4/pthread_create.c                 | 0
+ src/thread/ps4/pthread_detach.c                 | 0
+ src/thread/ps4/pthread_equal.c                  | 0
+ src/thread/ps4/pthread_getattr_np.c             | 0
+ src/thread/ps4/pthread_getconcurrency.c         | 0
+ src/thread/ps4/pthread_getcpuclockid.c          | 0
+ src/thread/ps4/pthread_getschedparam.c          | 0
+ src/thread/ps4/pthread_getspecific.c            | 0
+ src/thread/ps4/pthread_join.c                   | 0
+ src/thread/ps4/pthread_key_create.c             | 0
+ src/thread/ps4/pthread_kill.c                   | 0
+ src/thread/ps4/pthread_mutex_consistent.c       | 0
+ src/thread/ps4/pthread_mutex_destroy.c          | 0
+ src/thread/ps4/pthread_mutex_getprioceiling.c   | 0
+ src/thread/ps4/pthread_mutex_init.c             | 0
+ src/thread/ps4/pthread_mutex_lock.c             | 0
+ src/thread/ps4/pthread_mutex_setprioceiling.c   | 0
+ src/thread/ps4/pthread_mutex_timedlock.c        | 0
+ src/thread/ps4/pthread_mutex_trylock.c          | 0
+ src/thread/ps4/pthread_mutex_unlock.c           | 0
+ src/thread/ps4/pthread_mutexattr_destroy.c      | 0
+ src/thread/ps4/pthread_mutexattr_init.c         | 0
+ src/thread/ps4/pthread_mutexattr_setprotocol.c  | 0
+ src/thread/ps4/pthread_mutexattr_setpshared.c   | 0
+ src/thread/ps4/pthread_mutexattr_setrobust.c    | 0
+ src/thread/ps4/pthread_mutexattr_settype.c      | 0
+ src/thread/ps4/pthread_once.c                   | 0
+ src/thread/ps4/pthread_rwlock_destroy.c         | 0
+ src/thread/ps4/pthread_rwlock_init.c            | 0
+ src/thread/ps4/pthread_rwlock_rdlock.c          | 0
+ src/thread/ps4/pthread_rwlock_timedrdlock.c     | 0
+ src/thread/ps4/pthread_rwlock_timedwrlock.c     | 0
+ src/thread/ps4/pthread_rwlock_tryrdlock.c       | 0
+ src/thread/ps4/pthread_rwlock_trywrlock.c       | 0
+ src/thread/ps4/pthread_rwlock_unlock.c          | 0
+ src/thread/ps4/pthread_rwlock_wrlock.c          | 0
+ src/thread/ps4/pthread_rwlockattr_destroy.c     | 0
+ src/thread/ps4/pthread_rwlockattr_init.c        | 0
+ src/thread/ps4/pthread_rwlockattr_setpshared.c  | 0
+ src/thread/ps4/pthread_self.c                   | 0
+ src/thread/ps4/pthread_setattr_default_np.c     | 0
+ src/thread/ps4/pthread_setcancelstate.c         | 0
+ src/thread/ps4/pthread_setcanceltype.c          | 0
+ src/thread/ps4/pthread_setconcurrency.c         | 0
+ src/thread/ps4/pthread_setname_np.c             | 0
+ src/thread/ps4/pthread_setschedparam.c          | 0
+ src/thread/ps4/pthread_setschedprio.c           | 0
+ src/thread/ps4/pthread_setspecific.c            | 0
+ src/thread/ps4/pthread_sigmask.c                | 0
+ src/thread/ps4/pthread_spin_destroy.c           | 0
+ src/thread/ps4/pthread_spin_init.c              | 0
+ src/thread/ps4/pthread_spin_lock.c              | 0
+ src/thread/ps4/pthread_spin_trylock.c           | 0
+ src/thread/ps4/pthread_spin_unlock.c            | 0
+ src/thread/ps4/pthread_testcancel.c             | 0
+ 85 files changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 src/thread/ps4/pthread_atfork.c
+ create mode 100644 src/thread/ps4/pthread_attr_destroy.c
+ create mode 100644 src/thread/ps4/pthread_attr_get.c
+ create mode 100644 src/thread/ps4/pthread_attr_init.c
+ create mode 100644 src/thread/ps4/pthread_attr_setdetachstate.c
+ create mode 100644 src/thread/ps4/pthread_attr_setguardsize.c
+ create mode 100644 src/thread/ps4/pthread_attr_setinheritsched.c
+ create mode 100644 src/thread/ps4/pthread_attr_setschedparam.c
+ create mode 100644 src/thread/ps4/pthread_attr_setschedpolicy.c
+ create mode 100644 src/thread/ps4/pthread_attr_setscope.c
+ create mode 100644 src/thread/ps4/pthread_attr_setstack.c
+ create mode 100644 src/thread/ps4/pthread_attr_setstacksize.c
+ create mode 100644 src/thread/ps4/pthread_barrier_destroy.c
+ create mode 100644 src/thread/ps4/pthread_barrier_init.c
+ create mode 100644 src/thread/ps4/pthread_barrier_wait.c
+ create mode 100644 src/thread/ps4/pthread_barrierattr_destroy.c
+ create mode 100644 src/thread/ps4/pthread_barrierattr_init.c
+ create mode 100644 src/thread/ps4/pthread_barrierattr_setpshared.c
+ create mode 100644 src/thread/ps4/pthread_cancel.c
+ create mode 100644 src/thread/ps4/pthread_cleanup_push.c
+ create mode 100644 src/thread/ps4/pthread_cond_broadcast.c
+ create mode 100644 src/thread/ps4/pthread_cond_destroy.c
+ create mode 100644 src/thread/ps4/pthread_cond_init.c
+ create mode 100644 src/thread/ps4/pthread_cond_signal.c
+ create mode 100644 src/thread/ps4/pthread_cond_timedwait.c
+ create mode 100644 src/thread/ps4/pthread_cond_wait.c
+ create mode 100644 src/thread/ps4/pthread_condattr_destroy.c
+ create mode 100644 src/thread/ps4/pthread_condattr_init.c
+ create mode 100644 src/thread/ps4/pthread_condattr_setclock.c
+ create mode 100644 src/thread/ps4/pthread_condattr_setpshared.c
+ create mode 100644 src/thread/ps4/pthread_create.c
+ create mode 100644 src/thread/ps4/pthread_detach.c
+ create mode 100644 src/thread/ps4/pthread_equal.c
+ create mode 100644 src/thread/ps4/pthread_getattr_np.c
+ create mode 100644 src/thread/ps4/pthread_getconcurrency.c
+ create mode 100644 src/thread/ps4/pthread_getcpuclockid.c
+ create mode 100644 src/thread/ps4/pthread_getschedparam.c
+ create mode 100644 src/thread/ps4/pthread_getspecific.c
+ create mode 100644 src/thread/ps4/pthread_join.c
+ create mode 100644 src/thread/ps4/pthread_key_create.c
+ create mode 100644 src/thread/ps4/pthread_kill.c
+ create mode 100644 src/thread/ps4/pthread_mutex_consistent.c
+ create mode 100644 src/thread/ps4/pthread_mutex_destroy.c
+ create mode 100644 src/thread/ps4/pthread_mutex_getprioceiling.c
+ create mode 100644 src/thread/ps4/pthread_mutex_init.c
+ create mode 100644 src/thread/ps4/pthread_mutex_lock.c
+ create mode 100644 src/thread/ps4/pthread_mutex_setprioceiling.c
+ create mode 100644 src/thread/ps4/pthread_mutex_timedlock.c
+ create mode 100644 src/thread/ps4/pthread_mutex_trylock.c
+ create mode 100644 src/thread/ps4/pthread_mutex_unlock.c
+ create mode 100644 src/thread/ps4/pthread_mutexattr_destroy.c
+ create mode 100644 src/thread/ps4/pthread_mutexattr_init.c
+ create mode 100644 src/thread/ps4/pthread_mutexattr_setprotocol.c
+ create mode 100644 src/thread/ps4/pthread_mutexattr_setpshared.c
+ create mode 100644 src/thread/ps4/pthread_mutexattr_setrobust.c
+ create mode 100644 src/thread/ps4/pthread_mutexattr_settype.c
+ create mode 100644 src/thread/ps4/pthread_once.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_destroy.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_init.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_rdlock.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_timedrdlock.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_timedwrlock.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_tryrdlock.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_trywrlock.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_unlock.c
+ create mode 100644 src/thread/ps4/pthread_rwlock_wrlock.c
+ create mode 100644 src/thread/ps4/pthread_rwlockattr_destroy.c
+ create mode 100644 src/thread/ps4/pthread_rwlockattr_init.c
+ create mode 100644 src/thread/ps4/pthread_rwlockattr_setpshared.c
+ create mode 100644 src/thread/ps4/pthread_self.c
+ create mode 100644 src/thread/ps4/pthread_setattr_default_np.c
+ create mode 100644 src/thread/ps4/pthread_setcancelstate.c
+ create mode 100644 src/thread/ps4/pthread_setcanceltype.c
+ create mode 100644 src/thread/ps4/pthread_setconcurrency.c
+ create mode 100644 src/thread/ps4/pthread_setname_np.c
+ create mode 100644 src/thread/ps4/pthread_setschedparam.c
+ create mode 100644 src/thread/ps4/pthread_setschedprio.c
+ create mode 100644 src/thread/ps4/pthread_setspecific.c
+ create mode 100644 src/thread/ps4/pthread_sigmask.c
+ create mode 100644 src/thread/ps4/pthread_spin_destroy.c
+ create mode 100644 src/thread/ps4/pthread_spin_init.c
+ create mode 100644 src/thread/ps4/pthread_spin_lock.c
+ create mode 100644 src/thread/ps4/pthread_spin_trylock.c
+ create mode 100644 src/thread/ps4/pthread_spin_unlock.c
+ create mode 100644 src/thread/ps4/pthread_testcancel.c
+
+diff --git a/src/thread/ps4/pthread_atfork.c b/src/thread/ps4/pthread_atfork.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_destroy.c b/src/thread/ps4/pthread_attr_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_get.c b/src/thread/ps4/pthread_attr_get.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_init.c b/src/thread/ps4/pthread_attr_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setdetachstate.c b/src/thread/ps4/pthread_attr_setdetachstate.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setguardsize.c b/src/thread/ps4/pthread_attr_setguardsize.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setinheritsched.c b/src/thread/ps4/pthread_attr_setinheritsched.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setschedparam.c b/src/thread/ps4/pthread_attr_setschedparam.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setschedpolicy.c b/src/thread/ps4/pthread_attr_setschedpolicy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setscope.c b/src/thread/ps4/pthread_attr_setscope.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setstack.c b/src/thread/ps4/pthread_attr_setstack.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_attr_setstacksize.c b/src/thread/ps4/pthread_attr_setstacksize.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_barrier_destroy.c b/src/thread/ps4/pthread_barrier_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_barrier_init.c b/src/thread/ps4/pthread_barrier_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_barrier_wait.c b/src/thread/ps4/pthread_barrier_wait.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_barrierattr_destroy.c b/src/thread/ps4/pthread_barrierattr_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_barrierattr_init.c b/src/thread/ps4/pthread_barrierattr_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_barrierattr_setpshared.c b/src/thread/ps4/pthread_barrierattr_setpshared.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cancel.c b/src/thread/ps4/pthread_cancel.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cleanup_push.c b/src/thread/ps4/pthread_cleanup_push.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cond_broadcast.c b/src/thread/ps4/pthread_cond_broadcast.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cond_destroy.c b/src/thread/ps4/pthread_cond_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cond_init.c b/src/thread/ps4/pthread_cond_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cond_signal.c b/src/thread/ps4/pthread_cond_signal.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cond_timedwait.c b/src/thread/ps4/pthread_cond_timedwait.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_cond_wait.c b/src/thread/ps4/pthread_cond_wait.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_condattr_destroy.c b/src/thread/ps4/pthread_condattr_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_condattr_init.c b/src/thread/ps4/pthread_condattr_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_condattr_setclock.c b/src/thread/ps4/pthread_condattr_setclock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_condattr_setpshared.c b/src/thread/ps4/pthread_condattr_setpshared.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_create.c b/src/thread/ps4/pthread_create.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_detach.c b/src/thread/ps4/pthread_detach.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_equal.c b/src/thread/ps4/pthread_equal.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_getattr_np.c b/src/thread/ps4/pthread_getattr_np.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_getconcurrency.c b/src/thread/ps4/pthread_getconcurrency.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_getcpuclockid.c b/src/thread/ps4/pthread_getcpuclockid.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_getschedparam.c b/src/thread/ps4/pthread_getschedparam.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_getspecific.c b/src/thread/ps4/pthread_getspecific.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_join.c b/src/thread/ps4/pthread_join.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_key_create.c b/src/thread/ps4/pthread_key_create.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_kill.c b/src/thread/ps4/pthread_kill.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_consistent.c b/src/thread/ps4/pthread_mutex_consistent.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_destroy.c b/src/thread/ps4/pthread_mutex_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_getprioceiling.c b/src/thread/ps4/pthread_mutex_getprioceiling.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_init.c b/src/thread/ps4/pthread_mutex_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_lock.c b/src/thread/ps4/pthread_mutex_lock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_setprioceiling.c b/src/thread/ps4/pthread_mutex_setprioceiling.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_timedlock.c b/src/thread/ps4/pthread_mutex_timedlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_trylock.c b/src/thread/ps4/pthread_mutex_trylock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutex_unlock.c b/src/thread/ps4/pthread_mutex_unlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutexattr_destroy.c b/src/thread/ps4/pthread_mutexattr_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutexattr_init.c b/src/thread/ps4/pthread_mutexattr_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutexattr_setprotocol.c b/src/thread/ps4/pthread_mutexattr_setprotocol.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutexattr_setpshared.c b/src/thread/ps4/pthread_mutexattr_setpshared.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutexattr_setrobust.c b/src/thread/ps4/pthread_mutexattr_setrobust.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_mutexattr_settype.c b/src/thread/ps4/pthread_mutexattr_settype.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_once.c b/src/thread/ps4/pthread_once.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_destroy.c b/src/thread/ps4/pthread_rwlock_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_init.c b/src/thread/ps4/pthread_rwlock_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_rdlock.c b/src/thread/ps4/pthread_rwlock_rdlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_timedrdlock.c b/src/thread/ps4/pthread_rwlock_timedrdlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_timedwrlock.c b/src/thread/ps4/pthread_rwlock_timedwrlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_tryrdlock.c b/src/thread/ps4/pthread_rwlock_tryrdlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_trywrlock.c b/src/thread/ps4/pthread_rwlock_trywrlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_unlock.c b/src/thread/ps4/pthread_rwlock_unlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlock_wrlock.c b/src/thread/ps4/pthread_rwlock_wrlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlockattr_destroy.c b/src/thread/ps4/pthread_rwlockattr_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlockattr_init.c b/src/thread/ps4/pthread_rwlockattr_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_rwlockattr_setpshared.c b/src/thread/ps4/pthread_rwlockattr_setpshared.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_self.c b/src/thread/ps4/pthread_self.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setattr_default_np.c b/src/thread/ps4/pthread_setattr_default_np.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setcancelstate.c b/src/thread/ps4/pthread_setcancelstate.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setcanceltype.c b/src/thread/ps4/pthread_setcanceltype.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setconcurrency.c b/src/thread/ps4/pthread_setconcurrency.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setname_np.c b/src/thread/ps4/pthread_setname_np.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setschedparam.c b/src/thread/ps4/pthread_setschedparam.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setschedprio.c b/src/thread/ps4/pthread_setschedprio.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_setspecific.c b/src/thread/ps4/pthread_setspecific.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_sigmask.c b/src/thread/ps4/pthread_sigmask.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_spin_destroy.c b/src/thread/ps4/pthread_spin_destroy.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_spin_init.c b/src/thread/ps4/pthread_spin_init.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_spin_lock.c b/src/thread/ps4/pthread_spin_lock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_spin_trylock.c b/src/thread/ps4/pthread_spin_trylock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_spin_unlock.c b/src/thread/ps4/pthread_spin_unlock.c
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src/thread/ps4/pthread_testcancel.c b/src/thread/ps4/pthread_testcancel.c
+new file mode 100644
+index 00000000..e69de29b
+-- 
+2.52.0
+

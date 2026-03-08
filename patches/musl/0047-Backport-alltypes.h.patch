@@ -1,0 +1,27 @@
+From fcb794eacf53e322cf6cac267a10aae35f26a928 Mon Sep 17 00:00:00 2001
+From: SpecterDev <cryptogenicdev@gmail.com>
+Date: Wed, 15 Dec 2021 01:23:14 -0500
+Subject: [PATCH 47/72] Backport alltypes.h
+
+---
+ arch/ps4/bits/alltypes.h.in | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/ps4/bits/alltypes.h.in b/arch/ps4/bits/alltypes.h.in
+index 5cd8a299..6b8eb394 100644
+--- a/arch/ps4/bits/alltypes.h.in
++++ b/arch/ps4/bits/alltypes.h.in
+@@ -17,4 +17,10 @@ TYPEDEF float float_t;
+ TYPEDEF double double_t;
+ #endif
+ 
++TYPEDEF unsigned int ino_t;
++TYPEDEF unsigned int dev_t;
++TYPEDEF unsigned short mode_t;
++TYPEDEF unsigned short nlink_t;
++TYPEDEF unsigned int blksize_t;
++
+ TYPEDEF struct { long long __ll; long double __ld; } max_align_t;
+-- 
+2.52.0
+

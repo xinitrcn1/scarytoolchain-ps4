@@ -1,0 +1,1144 @@
+From 8176b5856f72656a5e32cbf1cd891bc92c2932fc Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Sat, 1 Aug 2020 15:14:17 -0700
+Subject: [PATCH 06/72] Set ENOSYS on unavailable syscalls #3
+
+---
+ src/fcntl/posix_fadvise.c         |  4 +++-
+ src/fcntl/posix_fallocate.c       |  2 ++
+ src/linux/cap.c                   |  3 +++
+ src/linux/clock_adjtime.c         |  2 ++
+ src/linux/copy_file_range.c       |  7 ++++++-
+ src/linux/epoll.c                 |  4 ++++
+ src/linux/eventfd.c               |  1 +
+ src/linux/fanotify.c              |  3 +++
+ src/linux/getrandom.c             |  2 ++
+ src/linux/inotify.c               |  3 +++
+ src/linux/klogctl.c               |  2 ++
+ src/linux/membarrier.c            |  1 +
+ src/linux/memfd_create.c          |  2 ++
+ src/linux/module.c                |  3 +++
+ src/linux/name_to_handle_at.c     |  2 ++
+ src/linux/open_by_handle_at.c     |  2 ++
+ src/linux/pivot_root.c            |  2 ++
+ src/linux/ppoll.c                 |  1 +
+ src/linux/prctl.c                 |  2 ++
+ src/linux/prlimit.c               |  2 ++
+ src/linux/process_vm.c            |  3 +++
+ src/linux/readahead.c             |  2 ++
+ src/linux/remap_file_pages.c      |  2 ++
+ src/linux/setfsgid.c              |  2 ++
+ src/linux/setfsuid.c              |  2 ++
+ src/linux/sethostname.c           |  2 ++
+ src/linux/setns.c                 |  2 ++
+ src/linux/signalfd.c              |  1 +
+ src/linux/splice.c                |  2 ++
+ src/linux/syncfs.c                |  2 ++
+ src/linux/sysinfo.c               |  2 ++
+ src/linux/tee.c                   |  2 ++
+ src/linux/timerfd.c               |  3 +++
+ src/linux/unshare.c               |  2 ++
+ src/linux/vhangup.c               |  2 ++
+ src/linux/vmsplice.c              |  2 ++
+ src/linux/xattr.c                 | 13 +++++++++++++
+ src/misc/setdomainname.c          |  2 ++
+ src/misc/uname.c                  |  2 ++
+ src/network/accept4.c             |  1 +
+ src/network/recvmmsg.c            |  1 +
+ src/process/waitid.c              |  4 +++-
+ src/sched/affinity.c              |  5 +++++
+ src/sched/sched_getcpu.c          |  1 +
+ src/stat/fstatat.c                |  1 +
+ src/thread/__timedwait.c          |  2 ++
+ src/thread/pthread_barrier_wait.c |  1 +
+ src/time/clock_nanosleep.c        |  1 +
+ src/unistd/dup3.c                 |  1 +
+ src/unistd/fdatasync.c            |  2 ++
+ src/unistd/pause.c                |  2 ++
+ src/unistd/pipe2.c                |  7 +++----
+ 52 files changed, 122 insertions(+), 7 deletions(-)
+
+diff --git a/src/fcntl/posix_fadvise.c b/src/fcntl/posix_fadvise.c
+index 078e83fd..0b3c9606 100644
+--- a/src/fcntl/posix_fadvise.c
++++ b/src/fcntl/posix_fadvise.c
+@@ -1,10 +1,12 @@
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int posix_fadvise(int fd, off_t base, off_t len, int advice)
+ {
+ #ifdef PS4
+-	return 0;
++	errno = ENOSYS;
++	return -1;
+ #elif defined(SYSCALL_FADVISE_6_ARG)
+ 	/* Some archs, at least arm and powerpc, have the syscall
+ 	 * arguments reordered to avoid needing 7 argument registers
+diff --git a/src/fcntl/posix_fallocate.c b/src/fcntl/posix_fallocate.c
+index cad972af..9a062be6 100644
+--- a/src/fcntl/posix_fallocate.c
++++ b/src/fcntl/posix_fallocate.c
+@@ -1,9 +1,11 @@
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int posix_fallocate(int fd, off_t base, off_t len)
+ {
+ #ifdef PS4
++	errno = ENOSYS;
+ 	return -1;
+ #else
+ 	return -__syscall(SYS_fallocate, fd, 0, __SYSCALL_LL_E(base),
+diff --git a/src/linux/cap.c b/src/linux/cap.c
+index 472da48a..b396b175 100644
+--- a/src/linux/cap.c
++++ b/src/linux/cap.c
+@@ -1,10 +1,12 @@
+ #include "syscall.h"
++#include <errno.h>
+ 
+ int capset(void *a, void *b)
+ {
+ #ifndef PS4
+ 	return syscall(SYS_capset, a, b);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -14,6 +16,7 @@ int capget(void *a, void *b)
+ #ifndef PS4
+ 	return syscall(SYS_capget, a, b);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/clock_adjtime.c b/src/linux/clock_adjtime.c
+index 800b6bcb..8d61304c 100644
+--- a/src/linux/clock_adjtime.c
++++ b/src/linux/clock_adjtime.c
+@@ -124,6 +124,7 @@ int clock_adjtime (clockid_t clock_id, struct timex *utx)
+ #ifndef PS4
+ 		r = __syscall(SYS_clock_adjtime, clock_id, &ktx);
+ #else
++		errno = ENOSYS;
+ 		r = -1;
+ #endif
+ 
+@@ -158,6 +159,7 @@ int clock_adjtime (clockid_t clock_id, struct timex *utx)
+ #ifndef PS4
+ 	return syscall(SYS_clock_adjtime, clock_id, utx);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/copy_file_range.c b/src/linux/copy_file_range.c
+index 51049646..42d15ec6 100644
+--- a/src/linux/copy_file_range.c
++++ b/src/linux/copy_file_range.c
+@@ -1,9 +1,14 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t copy_file_range(int fd_in, off_t *off_in, int fd_out, off_t *off_out, size_t len, unsigned flags)
+ {
++#ifndef PS4
++	return syscall(SYS_copy_file_range, fd_in, off_in, fd_out, off_out, len, flags);
++#else
++	errno = ENOSYS;
+ 	return -1;
+-	//return syscall(SYS_copy_file_range, fd_in, off_in, fd_out, off_out, len, flags);
++#endif
+ }
+diff --git a/src/linux/epoll.c b/src/linux/epoll.c
+index 311fe1f0..ba34ab8d 100644
+--- a/src/linux/epoll.c
++++ b/src/linux/epoll.c
+@@ -17,6 +17,7 @@ int epoll_create1(int flags)
+ #endif
+ 	return __syscall_ret(r);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -26,6 +27,7 @@ int epoll_ctl(int fd, int op, int fd2, struct epoll_event *ev)
+ #ifndef PS4
+ 	return syscall(SYS_epoll_ctl, fd, op, fd2, ev);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -39,6 +41,7 @@ int epoll_pwait(int fd, struct epoll_event *ev, int cnt, int to, const sigset_t
+ #endif
+ 	return __syscall_ret(r);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -48,6 +51,7 @@ int epoll_wait(int fd, struct epoll_event *ev, int cnt, int to)
+ #ifndef PS4
+ 	return epoll_pwait(fd, ev, cnt, to, 0);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/eventfd.c b/src/linux/eventfd.c
+index 949ee738..9e470976 100644
+--- a/src/linux/eventfd.c
++++ b/src/linux/eventfd.c
+@@ -12,6 +12,7 @@ int eventfd(unsigned int count, int flags)
+ #endif
+ 	return __syscall_ret(r);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/fanotify.c b/src/linux/fanotify.c
+index b91b2a99..a3aa35bf 100644
+--- a/src/linux/fanotify.c
++++ b/src/linux/fanotify.c
+@@ -1,11 +1,13 @@
+ #include "syscall.h"
+ #include <sys/fanotify.h>
++#include <errno.h>
+ 
+ int fanotify_init(unsigned flags, unsigned event_f_flags)
+ {
+ #ifndef PS4
+ 	return syscall(SYS_fanotify_init, flags, event_f_flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -16,6 +18,7 @@ int fanotify_mark(int fanotify_fd, unsigned flags, unsigned long long mask,
+ #ifndef PS4
+ 	return syscall(SYS_fanotify_mark, fanotify_fd, flags, __SYSCALL_LL_E(mask), dfd, pathname);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/getrandom.c b/src/linux/getrandom.c
+index 52881bc4..5e9e8265 100644
+--- a/src/linux/getrandom.c
++++ b/src/linux/getrandom.c
+@@ -1,4 +1,5 @@
+ #include <sys/random.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t getrandom(void *buf, size_t buflen, unsigned flags)
+@@ -6,6 +7,7 @@ ssize_t getrandom(void *buf, size_t buflen, unsigned flags)
+ #ifndef PS4
+ 	return syscall_cp(SYS_getrandom, buf, buflen, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/inotify.c b/src/linux/inotify.c
+index 2626e5a4..16cc604b 100644
+--- a/src/linux/inotify.c
++++ b/src/linux/inotify.c
+@@ -15,6 +15,7 @@ int inotify_init1(int flags)
+ #endif
+ 	return __syscall_ret(r);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -24,6 +25,7 @@ int inotify_add_watch(int fd, const char *pathname, uint32_t mask)
+ #ifndef PS4
+ 	return syscall(SYS_inotify_add_watch, fd, pathname, mask);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -33,6 +35,7 @@ int inotify_rm_watch(int fd, int wd)
+ #ifndef PS4
+ 	return syscall(SYS_inotify_rm_watch, fd, wd);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/klogctl.c b/src/linux/klogctl.c
+index b52fdfe9..f9c89625 100644
+--- a/src/linux/klogctl.c
++++ b/src/linux/klogctl.c
+@@ -1,4 +1,5 @@
+ #include <sys/klog.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int klogctl (int type, char *buf, int len)
+@@ -6,6 +7,7 @@ int klogctl (int type, char *buf, int len)
+ #ifndef PS4
+ 	return syscall(SYS_syslog, type, buf, len);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/membarrier.c b/src/linux/membarrier.c
+index c9c1c91a..77d6bff3 100644
+--- a/src/linux/membarrier.c
++++ b/src/linux/membarrier.c
+@@ -27,6 +27,7 @@ static void bcast_barrier(int s)
+ int __membarrier(int cmd, int flags)
+ {
+ #ifdef PS4
++	errno = ENOSYS;
+ 	return -1;
+ #else
+ 	int r = __syscall(SYS_membarrier, cmd, flags);
+diff --git a/src/linux/memfd_create.c b/src/linux/memfd_create.c
+index f1f4223d..410839a4 100644
+--- a/src/linux/memfd_create.c
++++ b/src/linux/memfd_create.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE 1
+ #include <sys/mman.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int memfd_create(const char *name, unsigned flags)
+@@ -7,6 +8,7 @@ int memfd_create(const char *name, unsigned flags)
+ #ifndef PS4
+ 	return syscall(SYS_memfd_create, name, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/module.c b/src/linux/module.c
+index cd5850fa..5d486d17 100644
+--- a/src/linux/module.c
++++ b/src/linux/module.c
+@@ -1,10 +1,12 @@
+ #include "syscall.h"
++#include <errno.h>
+ 
+ int init_module(void *a, unsigned long b, const char *c)
+ {
+ #ifndef PS4
+ 	return syscall(SYS_init_module, a, b, c);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -14,6 +16,7 @@ int delete_module(const char *a, unsigned b)
+ #ifndef PS4
+ 	return syscall(SYS_delete_module, a, b);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/name_to_handle_at.c b/src/linux/name_to_handle_at.c
+index 6a539927..8022d2a4 100644
+--- a/src/linux/name_to_handle_at.c
++++ b/src/linux/name_to_handle_at.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int name_to_handle_at(int dirfd, const char *pathname,
+@@ -9,6 +10,7 @@ int name_to_handle_at(int dirfd, const char *pathname,
+ 	return syscall(SYS_name_to_handle_at, dirfd,
+ 		pathname, handle, mount_id, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/open_by_handle_at.c b/src/linux/open_by_handle_at.c
+index 55cc1a74..4fb5dc76 100644
+--- a/src/linux/open_by_handle_at.c
++++ b/src/linux/open_by_handle_at.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int open_by_handle_at(int mount_fd, struct file_handle *handle, int flags)
+@@ -7,6 +8,7 @@ int open_by_handle_at(int mount_fd, struct file_handle *handle, int flags)
+ #ifndef PS4
+ 	return syscall(SYS_open_by_handle_at, mount_fd, handle, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/pivot_root.c b/src/linux/pivot_root.c
+index 4a09ffed..ccc6e368 100644
+--- a/src/linux/pivot_root.c
++++ b/src/linux/pivot_root.c
+@@ -1,10 +1,12 @@
+ #include "syscall.h"
++#include <errno.h>
+ 
+ int pivot_root(const char *new, const char *old)
+ {
+ #ifndef PS4
+ 	return syscall(SYS_pivot_root, new, old);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/ppoll.c b/src/linux/ppoll.c
+index d0f7a212..da51bf7c 100644
+--- a/src/linux/ppoll.c
++++ b/src/linux/ppoll.c
+@@ -26,6 +26,7 @@ int ppoll(struct pollfd *fds, nfds_t n, const struct timespec *to, const sigset_
+ 	return syscall_cp(SYS_ppoll, fds, n,
+ 		to ? ((long[]){s, ns}) : 0, mask, _NSIG/8);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/prctl.c b/src/linux/prctl.c
+index 834cd360..77eef47c 100644
+--- a/src/linux/prctl.c
++++ b/src/linux/prctl.c
+@@ -1,5 +1,6 @@
+ #include <sys/prctl.h>
+ #include <stdarg.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int prctl(int op, ...)
+@@ -13,6 +14,7 @@ int prctl(int op, ...)
+ #ifndef PS4
+ 	return syscall(SYS_prctl, op, x[0], x[1], x[2], x[3]);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/prlimit.c b/src/linux/prlimit.c
+index b460bcdd..90ac7a10 100644
+--- a/src/linux/prlimit.c
++++ b/src/linux/prlimit.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <sys/resource.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ #define FIX(x) do{ if ((x)>=SYSCALL_RLIM_INFINITY) (x)=RLIM_INFINITY; }while(0)
+@@ -8,6 +9,7 @@ int prlimit(pid_t pid, int resource, const struct rlimit *new_limit, struct rlim
+ {
+ 	struct rlimit tmp;
+ #ifdef PS4
++	errno = ENOSYS;
+ 	return -1;
+ #else
+ 	int r;
+diff --git a/src/linux/process_vm.c b/src/linux/process_vm.c
+index a4c4e95a..9cb2cd26 100644
+--- a/src/linux/process_vm.c
++++ b/src/linux/process_vm.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <sys/uio.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t process_vm_writev(pid_t pid, const struct iovec *lvec, unsigned long liovcnt, const struct iovec *rvec, unsigned long riovcnt, unsigned long flags)
+@@ -7,6 +8,7 @@ ssize_t process_vm_writev(pid_t pid, const struct iovec *lvec, unsigned long lio
+ #ifndef PS4
+ 	return syscall(SYS_process_vm_writev, pid, lvec, liovcnt, rvec, riovcnt, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -16,6 +18,7 @@ ssize_t process_vm_readv(pid_t pid, const struct iovec *lvec, unsigned long liov
+ #ifndef PS4
+ 	return syscall(SYS_process_vm_readv, pid, lvec, liovcnt, rvec, riovcnt, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/readahead.c b/src/linux/readahead.c
+index 3fb6d3cc..3fd303ef 100644
+--- a/src/linux/readahead.c
++++ b/src/linux/readahead.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t readahead(int fd, off_t pos, size_t len)
+@@ -7,6 +8,7 @@ ssize_t readahead(int fd, off_t pos, size_t len)
+ #ifndef PS4
+ 	return syscall(SYS_readahead, fd, __SYSCALL_LL_O(pos), len);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/remap_file_pages.c b/src/linux/remap_file_pages.c
+index 00d770a7..dba882e3 100644
+--- a/src/linux/remap_file_pages.c
++++ b/src/linux/remap_file_pages.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <sys/mman.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int remap_file_pages(void *addr, size_t size, int prot, size_t pgoff, int flags)
+@@ -7,6 +8,7 @@ int remap_file_pages(void *addr, size_t size, int prot, size_t pgoff, int flags)
+ #ifndef PS4
+ 	return syscall(SYS_remap_file_pages, addr, size, prot, pgoff, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/setfsgid.c b/src/linux/setfsgid.c
+index 5a46c3eb..6ab8092a 100644
+--- a/src/linux/setfsgid.c
++++ b/src/linux/setfsgid.c
+@@ -1,4 +1,5 @@
+ #include <sys/fsuid.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int setfsgid(gid_t gid)
+@@ -6,6 +7,7 @@ int setfsgid(gid_t gid)
+ #ifndef PS4
+ 	return syscall(SYS_setfsgid, gid);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/setfsuid.c b/src/linux/setfsuid.c
+index 9d2ce924..ac9275e7 100644
+--- a/src/linux/setfsuid.c
++++ b/src/linux/setfsuid.c
+@@ -1,4 +1,5 @@
+ #include <sys/fsuid.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int setfsuid(uid_t uid)
+@@ -6,6 +7,7 @@ int setfsuid(uid_t uid)
+ #ifndef PS4
+ 	return syscall(SYS_setfsuid, uid);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/sethostname.c b/src/linux/sethostname.c
+index 267d304d..a33d76f4 100644
+--- a/src/linux/sethostname.c
++++ b/src/linux/sethostname.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int sethostname(const char *name, size_t len)
+@@ -7,6 +8,7 @@ int sethostname(const char *name, size_t len)
+ #ifndef PS4
+ 	return syscall(SYS_sethostname, name, len);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/setns.c b/src/linux/setns.c
+index f06d16c6..5cf116b2 100644
+--- a/src/linux/setns.c
++++ b/src/linux/setns.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <sched.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int setns(int fd, int nstype)
+@@ -7,6 +8,7 @@ int setns(int fd, int nstype)
+ #ifndef PS4
+ 	return syscall(SYS_setns, fd, nstype);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/signalfd.c b/src/linux/signalfd.c
+index 0c7d4702..60b1f2f7 100644
+--- a/src/linux/signalfd.c
++++ b/src/linux/signalfd.c
+@@ -20,6 +20,7 @@ int signalfd(int fd, const sigset_t *sigs, int flags)
+ #endif
+ 	return __syscall_ret(ret);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/splice.c b/src/linux/splice.c
+index 155db572..f1fdfa30 100644
+--- a/src/linux/splice.c
++++ b/src/linux/splice.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t splice(int fd_in, off_t *off_in, int fd_out, off_t *off_out, size_t len, unsigned flags)
+@@ -7,6 +8,7 @@ ssize_t splice(int fd_in, off_t *off_in, int fd_out, off_t *off_out, size_t len,
+ #ifndef PS4
+ 	return syscall(SYS_splice, fd_in, off_in, fd_out, off_out, len, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/syncfs.c b/src/linux/syncfs.c
+index 581b29b1..fc12ab48 100644
+--- a/src/linux/syncfs.c
++++ b/src/linux/syncfs.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int syncfs(int fd)
+@@ -7,6 +8,7 @@ int syncfs(int fd)
+ #ifndef PS4
+ 	return syscall(SYS_syncfs, fd);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/sysinfo.c b/src/linux/sysinfo.c
+index a76c70fd..48ff576e 100644
+--- a/src/linux/sysinfo.c
++++ b/src/linux/sysinfo.c
+@@ -1,4 +1,5 @@
+ #include <sys/sysinfo.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int __lsysinfo(struct sysinfo *info)
+@@ -6,6 +7,7 @@ int __lsysinfo(struct sysinfo *info)
+ #ifndef PS4
+ 	return syscall(SYS_sysinfo, info);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/tee.c b/src/linux/tee.c
+index 3822aea2..90a5db0f 100644
+--- a/src/linux/tee.c
++++ b/src/linux/tee.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t tee(int src, int dest, size_t len, unsigned flags)
+@@ -7,6 +8,7 @@ ssize_t tee(int src, int dest, size_t len, unsigned flags)
+ #ifndef PS4
+ 	return syscall(SYS_tee, src, dest, len, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/timerfd.c b/src/linux/timerfd.c
+index 3f91104c..d552deb4 100644
+--- a/src/linux/timerfd.c
++++ b/src/linux/timerfd.c
+@@ -9,6 +9,7 @@ int timerfd_create(int clockid, int flags)
+ #ifndef PS4
+ 	return syscall(SYS_timerfd_create, clockid, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -41,6 +42,7 @@ int timerfd_settime(int fd, int flags, const struct itimerspec *new, struct itim
+ #endif
+ 	return syscall(SYS_timerfd_settime, fd, flags, new, old);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -66,6 +68,7 @@ int timerfd_gettime(int fd, struct itimerspec *cur)
+ #endif
+ 	return syscall(SYS_timerfd_gettime, fd, cur);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/unshare.c b/src/linux/unshare.c
+index 3cc2608f..707ad83e 100644
+--- a/src/linux/unshare.c
++++ b/src/linux/unshare.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <sched.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int unshare(int flags)
+@@ -7,6 +8,7 @@ int unshare(int flags)
+ #ifndef PS4
+ 	return syscall(SYS_unshare, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/vhangup.c b/src/linux/vhangup.c
+index d06c0cb0..944f22b5 100644
+--- a/src/linux/vhangup.c
++++ b/src/linux/vhangup.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int vhangup(void)
+@@ -7,6 +8,7 @@ int vhangup(void)
+ #ifndef PS4
+ 	return syscall(SYS_vhangup);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/vmsplice.c b/src/linux/vmsplice.c
+index 1d631815..8cb2c01d 100644
+--- a/src/linux/vmsplice.c
++++ b/src/linux/vmsplice.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <fcntl.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t vmsplice(int fd, const struct iovec *iov, size_t cnt, unsigned flags)
+@@ -7,6 +8,7 @@ ssize_t vmsplice(int fd, const struct iovec *iov, size_t cnt, unsigned flags)
+ #ifndef PS4
+ 	return syscall(SYS_vmsplice, fd, iov, cnt, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/linux/xattr.c b/src/linux/xattr.c
+index 1c279bd2..cc644da7 100644
+--- a/src/linux/xattr.c
++++ b/src/linux/xattr.c
+@@ -1,4 +1,5 @@
+ #include <sys/xattr.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ ssize_t getxattr(const char *path, const char *name, void *value, size_t size)
+@@ -6,6 +7,7 @@ ssize_t getxattr(const char *path, const char *name, void *value, size_t size)
+ #ifndef PS4
+ 	return syscall(SYS_getxattr, path, name, value, size);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -15,6 +17,7 @@ ssize_t lgetxattr(const char *path, const char *name, void *value, size_t size)
+ #ifndef PS4
+ 	return syscall(SYS_lgetxattr, path, name, value, size);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -24,6 +27,7 @@ ssize_t fgetxattr(int filedes, const char *name, void *value, size_t size)
+ #ifndef PS4
+ 	return syscall(SYS_fgetxattr, filedes, name, value, size);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -33,6 +37,7 @@ ssize_t listxattr(const char *path, char *list, size_t size)
+ #ifndef PS4
+ 	return syscall(SYS_listxattr, path, list, size);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -42,6 +47,7 @@ ssize_t llistxattr(const char *path, char *list, size_t size)
+ #ifndef PS4
+ 	return syscall(SYS_llistxattr, path, list, size);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -51,6 +57,7 @@ ssize_t flistxattr(int filedes, char *list, size_t size)
+ #ifndef PS4
+ 	return syscall(SYS_flistxattr, filedes, list, size);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -60,6 +67,7 @@ int setxattr(const char *path, const char *name, const void *value, size_t size,
+ #ifndef PS4
+ 	return syscall(SYS_setxattr, path, name, value, size, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -69,6 +77,7 @@ int lsetxattr(const char *path, const char *name, const void *value, size_t size
+ #ifndef PS4
+ 	return syscall(SYS_lsetxattr, path, name, value, size, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -78,6 +87,7 @@ int fsetxattr(int filedes, const char *name, const void *value, size_t size, int
+ #ifndef PS4
+ 	return syscall(SYS_fsetxattr, filedes, name, value, size, flags);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -87,6 +97,7 @@ int removexattr(const char *path, const char *name)
+ #ifndef PS4
+ 	return syscall(SYS_removexattr, path, name);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -96,6 +107,7 @@ int lremovexattr(const char *path, const char *name)
+ #ifndef PS4
+ 	return syscall(SYS_lremovexattr, path, name);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -105,6 +117,7 @@ int fremovexattr(int fd, const char *name)
+ #ifndef PS4
+ 	return syscall(SYS_fremovexattr, fd, name);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/misc/setdomainname.c b/src/misc/setdomainname.c
+index 7d2364aa..e61c6815 100644
+--- a/src/misc/setdomainname.c
++++ b/src/misc/setdomainname.c
+@@ -1,5 +1,6 @@
+ #define _GNU_SOURCE
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int setdomainname(const char *name, size_t len)
+@@ -7,6 +8,7 @@ int setdomainname(const char *name, size_t len)
+ #ifndef PS4
+ 	return syscall(SYS_setdomainname, name, len);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/misc/uname.c b/src/misc/uname.c
+index 839b0df4..7692b6e9 100644
+--- a/src/misc/uname.c
++++ b/src/misc/uname.c
+@@ -1,4 +1,5 @@
+ #include <sys/utsname.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int uname(struct utsname *uts)
+@@ -6,6 +7,7 @@ int uname(struct utsname *uts)
+ #ifndef PS4
+ 	return syscall(SYS_uname, uts);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/network/accept4.c b/src/network/accept4.c
+index 7d266470..4d42e0d5 100644
+--- a/src/network/accept4.c
++++ b/src/network/accept4.c
+@@ -19,6 +19,7 @@ int accept4(int fd, struct sockaddr *restrict addr, socklen_t *restrict len, int
+ 	return ret;
+ #else
+ 	#pragma message "accept4 not supported on PS4."
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/network/recvmmsg.c b/src/network/recvmmsg.c
+index 26f3e62d..a0363788 100644
+--- a/src/network/recvmmsg.c
++++ b/src/network/recvmmsg.c
+@@ -38,6 +38,7 @@ int recvmmsg(int fd, struct mmsghdr *msgvec, unsigned int vlen, unsigned int fla
+ 	return syscall_cp(SYS_recvmmsg, fd, msgvec, vlen, flags, timeout);
+ #endif
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/process/waitid.c b/src/process/waitid.c
+index 19633a21..bbe8ba72 100644
+--- a/src/process/waitid.c
++++ b/src/process/waitid.c
+@@ -1,11 +1,13 @@
+ #include <sys/wait.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int waitid(idtype_t type, id_t id, siginfo_t *info, int options)
+ {
+ #ifndef PS4
+ 	return syscall_cp(SYS_waitid, type, id, info, options, 0);
+-#else 
++#else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/sched/affinity.c b/src/sched/affinity.c
+index 78c91508..0ceb2c16 100644
+--- a/src/sched/affinity.c
++++ b/src/sched/affinity.c
+@@ -9,6 +9,7 @@ int sched_setaffinity(pid_t tid, size_t size, const cpu_set_t *set)
+ #ifndef PS4
+ 	return syscall(SYS_sched_setaffinity, tid, size, set);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -18,6 +19,7 @@ int pthread_setaffinity_np(pthread_t td, size_t size, const cpu_set_t *set)
+ #ifndef PS4
+ 	return -__syscall(SYS_sched_setaffinity, td->tid, size, set);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -30,6 +32,7 @@ static int do_getaffinity(pid_t tid, size_t size, cpu_set_t *set)
+ 	if (ret < size) memset((char *)set+ret, 0, size-ret);
+ 	return 0;
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -39,6 +42,7 @@ int sched_getaffinity(pid_t tid, size_t size, cpu_set_t *set)
+ #ifndef PS4
+ 	return __syscall_ret(do_getaffinity(tid, size, set));
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -48,6 +52,7 @@ int pthread_getaffinity_np(pthread_t td, size_t size, cpu_set_t *set)
+ #ifndef PS4
+ 	return -do_getaffinity(td->tid, size, set);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/sched/sched_getcpu.c b/src/sched/sched_getcpu.c
+index f851c387..d21ee886 100644
+--- a/src/sched/sched_getcpu.c
++++ b/src/sched/sched_getcpu.c
+@@ -41,6 +41,7 @@ int sched_getcpu(void)
+ 	if (!r) return cpu;
+ 	return __syscall_ret(r);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/stat/fstatat.c b/src/stat/fstatat.c
+index 053ca82b..1621abd5 100644
+--- a/src/stat/fstatat.c
++++ b/src/stat/fstatat.c
+@@ -69,6 +69,7 @@ static int fstatat_statx(int fd, const char *restrict path, struct stat *restric
+ 	};
+ 	return 0;
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/thread/__timedwait.c b/src/thread/__timedwait.c
+index b087e989..74a8ec46 100644
+--- a/src/thread/__timedwait.c
++++ b/src/thread/__timedwait.c
+@@ -26,6 +26,7 @@ static int __futex4_cp(volatile void *addr, int op, int val, const struct timesp
+ 	if (r != -ENOSYS) return r;
+ 	return __syscall_cp(SYS_futex, addr, op & ~FUTEX_PRIVATE, val, to);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+@@ -64,6 +65,7 @@ int __timedwait_cp(volatile int *addr, int val,
+ 
+ 	return r;
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/thread/pthread_barrier_wait.c b/src/thread/pthread_barrier_wait.c
+index 9cd2cb69..36e45ba5 100644
+--- a/src/thread/pthread_barrier_wait.c
++++ b/src/thread/pthread_barrier_wait.c
+@@ -110,6 +110,7 @@ int pthread_barrier_wait(pthread_barrier_t *b)
+ 
+ 	return 0;
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/time/clock_nanosleep.c b/src/time/clock_nanosleep.c
+index 271324af..2aa2d1d6 100644
+--- a/src/time/clock_nanosleep.c
++++ b/src/time/clock_nanosleep.c
+@@ -35,6 +35,7 @@ int __clock_nanosleep(clockid_t clk, int flags, const struct timespec *req, stru
+ 	return -__syscall_cp(SYS_clock_nanosleep, clk, flags, req, rem);
+ #endif
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/unistd/dup3.c b/src/unistd/dup3.c
+index b9e9a117..5344af70 100644
+--- a/src/unistd/dup3.c
++++ b/src/unistd/dup3.c
+@@ -21,6 +21,7 @@ int __dup3(int old, int new, int flags)
+ #endif
+ 	return __syscall_ret(r);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/unistd/fdatasync.c b/src/unistd/fdatasync.c
+index 8fe41222..cdf80e4b 100644
+--- a/src/unistd/fdatasync.c
++++ b/src/unistd/fdatasync.c
+@@ -1,4 +1,5 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int fdatasync(int fd)
+@@ -6,6 +7,7 @@ int fdatasync(int fd)
+ #ifndef PS4
+ 	return syscall_cp(SYS_fdatasync, fd);
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/unistd/pause.c b/src/unistd/pause.c
+index d5789a09..c5529273 100644
+--- a/src/unistd/pause.c
++++ b/src/unistd/pause.c
+@@ -1,4 +1,5 @@
+ #include <unistd.h>
++#include <errno.h>
+ #include "syscall.h"
+ 
+ int pause(void)
+@@ -10,6 +11,7 @@ int pause(void)
+ 	return syscall_cp(SYS_ppoll, 0, 0, 0, 0);
+ #endif
+ #else
++	errno = ENOSYS;
+ 	return -1;
+ #endif
+ }
+diff --git a/src/unistd/pipe2.c b/src/unistd/pipe2.c
+index fea70145..51a8ce4d 100644
+--- a/src/unistd/pipe2.c
++++ b/src/unistd/pipe2.c
+@@ -5,10 +5,12 @@
+ 
+ int pipe2(int fd[2], int flag)
+ {
++	int ret;
+ #ifndef PS4
+ 	if (!flag) return pipe(fd);
+-	int ret = __syscall(SYS_pipe2, fd, flag);
++	ret = __syscall(SYS_pipe2, fd, flag);
+ 	if (ret != -ENOSYS) return __syscall_ret(ret);
++#endif
+ 	ret = pipe(fd);
+ 	if (ret) return ret;
+ 	if (flag & O_CLOEXEC) {
+@@ -20,7 +22,4 @@ int pipe2(int fd[2], int flag)
+ 		__syscall(SYS_fcntl, fd[1], F_SETFL, O_NONBLOCK);
+ 	}
+ 	return 0;
+-#else
+-	return -1;
+-#endif
+ }
+-- 
+2.52.0
+

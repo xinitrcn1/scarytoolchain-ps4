@@ -1,0 +1,35 @@
+From 66282dea37d100283112e16dc4ff95384f7247c4 Mon Sep 17 00:00:00 2001
+From: Specter <cryptogenicdev@gmail.com>
+Date: Wed, 5 Aug 2020 13:57:29 -0700
+Subject: [PATCH 08/72] Fix sleep #4
+
+---
+ src/time/clock_nanosleep.c | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/src/time/clock_nanosleep.c b/src/time/clock_nanosleep.c
+index 2aa2d1d6..bb0b40a1 100644
+--- a/src/time/clock_nanosleep.c
++++ b/src/time/clock_nanosleep.c
+@@ -35,8 +35,16 @@ int __clock_nanosleep(clockid_t clk, int flags, const struct timespec *req, stru
+ 	return -__syscall_cp(SYS_clock_nanosleep, clk, flags, req, rem);
+ #endif
+ #else
+-	errno = ENOSYS;
+-	return -1;
++	time_t s = req->tv_sec;
++	long ns = req->tv_nsec;
++	long long extra = s - CLAMP(s);
++	long ts32[2] = { CLAMP(s), ns };
++	int r = -__syscall_cp(SYS_nanosleep, &ts32, &ts32);
++	if (r==-EINTR && rem && !(flags & TIMER_ABSTIME)) {
++		rem->tv_sec = ts32[0] + extra;
++		rem->tv_nsec = ts32[1];
++	}
++	return -r;
+ #endif
+ }
+ 
+-- 
+2.52.0
+
