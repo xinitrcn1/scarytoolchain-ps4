@@ -200,16 +200,18 @@ EOF
 # }
 
 make_patches() {
-    cd "$WORK_PATH"
-    git -C musl format-patch 593caa456309714402ca4cb77c3770f4c24da9da
-    mv -v musl/*.patch patches/musl/
-
-
+    make_patches_single() {
+        git -C "$WORK_PATH/$1" format-patch $2 --stdout >"$WORK_PATH/patches/$1.patch"
+    }
+    make_patches_single musl 593caa456309714402ca4cb77c3770f4c24da9da
+    make_patches_single create-fself f2da6229684ce320f673c06fceac9c218f621788
+    make_patches_single LibOrbisPkg 643477263b2644e0803e0f58b8726ea4e3f3b7d4
+    make_patches_single LibOrbisPkg 643477263b2644e0803e0f58b8726ea4e3f3b7d4
 }
 
-prepare_prefix
-build_musl
-build_llvm
+#prepare_prefix
+#build_musl
+#build_llvm
 #build_tools
-finish_prefix
-#make_patches
+#finish_prefix
+make_patches
