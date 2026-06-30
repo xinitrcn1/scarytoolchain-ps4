@@ -1,0 +1,371 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 04534ec2..237039b5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1085,7 +1085,7 @@ create_target_directory_groups(shadps4)
+ 
+ target_link_libraries(shadps4 PRIVATE magic_enum::magic_enum fmt::fmt toml11::toml11 tsl::robin_map xbyak::xbyak Tracy::TracyClient RenderDoc::API FFmpeg::ffmpeg Dear_ImGui gcn half::half ZLIB::ZLIB PNG::PNG)
+ target_link_libraries(shadps4 PRIVATE Boost::headers GPUOpen::VulkanMemoryAllocator LibAtrac9 sirit Vulkan::Headers xxHash::xxhash Zydis::Zydis glslang::glslang SDL3::SDL3 SDL3_mixer::SDL3_mixer pugixml::pugixml)
+-target_link_libraries(shadps4 PRIVATE stb::headers libusb::usb lfreist-hwinfo::hwinfo nlohmann_json::nlohmann_json miniz)
++target_link_libraries(shadps4 PRIVATE stb::headers libusb lfreist-hwinfo::hwinfo nlohmann_json::nlohmann_json miniz)
+ 
+ target_compile_definitions(shadps4 PRIVATE IMGUI_USER_CONFIG="imgui/imgui_config.h")
+ target_compile_definitions(Dear_ImGui PRIVATE IMGUI_USER_CONFIG="${PROJECT_SOURCE_DIR}/src/imgui/imgui_config.h")
+diff --git a/externals/CMakeLists.txt b/externals/CMakeLists.txt
+index eb3723f2..fbb50cf5 100644
+--- a/externals/CMakeLists.txt
++++ b/externals/CMakeLists.txt
+@@ -209,8 +209,9 @@ endif()
+ 
+ # libusb
+ if (NOT TARGET libusb::usb)
+-    add_subdirectory(ext-libusb)
+-    add_library(libusb::usb ALIAS usb-1.0)
++#    add_subdirectory(ext-libusb)
++#    add_library(libusb::usb ALIAS usb-1.0)
++     find_package(libusb)
+ endif()
+ 
+ # Discord RPC
+diff --git a/externals/hwinfo b/externals/hwinfo
+--- a/externals/hwinfo
++++ b/externals/hwinfo
+@@ -1 +1 @@
+-Subproject commit 351c59828a79958f74f3ccab5e7773ffd724f6f7
++Subproject commit 351c59828a79958f74f3ccab5e7773ffd724f6f7-dirty
+diff --git a/src/common/signal_context.cpp b/src/common/signal_context.cpp
+index 112160bc..7bc999c1 100644
+--- a/src/common/signal_context.cpp
++++ b/src/common/signal_context.cpp
+@@ -22,6 +22,11 @@ void* GetXmmPointer(void* ctx, u8 index) {
+ #define CASE(index)                                                                                \
+     case index:                                                                                    \
+         return (void*)(&((ucontext_t*)ctx)->uc_mcontext->__fs.__fpu_xmm##index);
++#elif defined(__FreeBSD__)
++#define CASE(index) \
++    case index: \
++        return nullptr;
++//        return (void*)(&((ucontext_t*)ctx)->uc_mcontext.fpregs->mc_fpstate[index])
+ #else
+ #define CASE(index)                                                                                \
+     case index:                                                                                    \
+@@ -57,6 +62,8 @@ void* GetRip(void* ctx) {
+     return (void*)((EXCEPTION_POINTERS*)ctx)->ContextRecord->Rip;
+ #elif defined(__APPLE__)
+     return (void*)((ucontext_t*)ctx)->uc_mcontext->__ss.__rip;
++#elif defined(__FreeBSD__)
++    return (void*)((ucontext_t*)ctx)->uc_mcontext.mc_rip;
+ #else
+     return (void*)((ucontext_t*)ctx)->uc_mcontext.gregs[REG_RIP];
+ #endif
+@@ -67,6 +74,8 @@ void IncrementRip(void* ctx, u64 length) {
+     ((EXCEPTION_POINTERS*)ctx)->ContextRecord->Rip += length;
+ #elif defined(__APPLE__)
+     ((ucontext_t*)ctx)->uc_mcontext->__ss.__rip += length;
++#elif defined(__FreeBSD__)
++    ((ucontext_t*)ctx)->uc_mcontext.mc_rip += length;
+ #else
+     ((ucontext_t*)ctx)->uc_mcontext.gregs[REG_RIP] += length;
+ #endif
+@@ -75,18 +84,16 @@ void IncrementRip(void* ctx, u64 length) {
+ bool IsWriteError(void* ctx) {
+ #if defined(_WIN32)
+     return ((EXCEPTION_POINTERS*)ctx)->ExceptionRecord->ExceptionInformation[0] == 1;
+-#elif defined(__APPLE__)
+-#if defined(ARCH_X86_64)
++#elif defined(__APPLE__) && defined(ARCH_X86_64)
+     return ((ucontext_t*)ctx)->uc_mcontext->__es.__err & 0x2;
+-#elif defined(ARCH_ARM64)
++#elif defined(__APPLE__) && defined(ARCH_ARM64)
+     return ((ucontext_t*)ctx)->uc_mcontext->__es.__esr & 0x40;
+-#endif
+-#else
+-#if defined(ARCH_X86_64)
++#elif defined(__FreeBSD__) && defined(ARCH_X86_64)
++    return ((ucontext_t*)ctx)->uc_mcontext.mc_err & 0x2;
++#elif defined(ARCH_X86_64)
+     return ((ucontext_t*)ctx)->uc_mcontext.gregs[REG_ERR] & 0x2;
+ #else
+ #error "Unsupported architecture"
+ #endif
+-#endif
+ }
+-} // namespace Common
+\ No newline at end of file
++} // namespace Common
+diff --git a/src/core/address_space.cpp b/src/core/address_space.cpp
+index 3f063ea7..090f84d5 100644
+--- a/src/core/address_space.cpp
++++ b/src/core/address_space.cpp
+@@ -512,7 +512,11 @@ struct AddressSpace::Impl {
+         user_size = UserSize;
+ 
+         constexpr int protection_flags = PROT_READ | PROT_WRITE;
+-        constexpr int map_flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED;
++        int map_flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED; //compiler knows its constexpr
++#if !defined(__FreeBSD__)
++	map_flags |= MAP_NORESERVE;
++#endif
++
+ #if defined(__APPLE__) && defined(ARCH_X86_64)
+         // On ARM64 Macs, we run into limitations due to the commpage from 0xFC0000000 - 0xFFFFFFFFF
+         // and the GPU carveout region from 0x1000000000 - 0x6FFFFFFFFF. Because this creates gaps
+@@ -574,6 +578,12 @@ struct AddressSpace::Impl {
+             throw std::bad_alloc{};
+         }
+         shm_unlink(shm_path.c_str());
++#elif defined(__FreeBSD__)
++        backing_fd = memfd_create("BackingDmem", 0);
++        if (backing_fd < 0) {
++            LOG_CRITICAL(Kernel_Vmm, "memfd_create failed: {}", strerror(errno));
++            throw std::bad_alloc{};
++        }
+ #else
+         madvise(virtual_base, virtual_size, MADV_HUGEPAGE);
+ 
+diff --git a/src/core/debugger.cpp b/src/core/debugger.cpp
+index 16071ee6..7cd4f1ae 100644
+--- a/src/core/debugger.cpp
++++ b/src/core/debugger.cpp
+@@ -48,6 +48,8 @@ bool Core::Debugger::IsDebuggerAttached() {
+         return (info.kp_proc.p_flag & P_TRACED) != 0;
+     }
+     return false;
++#elif defined(__FreeBSD__)
++    return false;
+ #else
+ #error "Unsupported platform"
+ #endif
+@@ -66,7 +68,7 @@ void Core::Debugger::WaitForDebuggerAttach() {
+ int Core::Debugger::GetCurrentPid() {
+ #if defined(_WIN32)
+     return GetCurrentProcessId();
+-#elif defined(__APPLE__) || defined(__linux__)
++#elif defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__)
+     return getpid();
+ #else
+ #error "Unsupported platform"
+@@ -88,7 +90,7 @@ void Core::Debugger::WaitForPid(int pid) {
+         std::this_thread::sleep_for(std::chrono::milliseconds(500));
+         std::cerr << "Waiting for process " << pid << " to exit..." << std::endl;
+     }
+-#elif defined(__APPLE__)
++#elif defined(__APPLE__) || defined(__FreeBSD__)
+     while (kill(pid, 0) == 0) {
+         std::this_thread::sleep_for(std::chrono::milliseconds(500));
+         std::cerr << "Waiting for process " << pid << " to exit..." << std::endl;
+diff --git a/src/core/libraries/kernel/threads/exception.cpp b/src/core/libraries/kernel/threads/exception.cpp
+index 5455d425..34b8c474 100644
+--- a/src/core/libraries/kernel/threads/exception.cpp
++++ b/src/core/libraries/kernel/threads/exception.cpp
+@@ -42,6 +42,26 @@ void SigactionHandler(int signum, siginfo_t* inf, ucontext_t* raw_context) {
+         ctx.uc_mcontext.mc_rsp = regs.__rsp;
+         ctx.uc_mcontext.mc_fs = regs.__fs;
+         ctx.uc_mcontext.mc_gs = regs.__gs;
++#elif defined(__FreeBSD__)
++        const auto& regs = raw_context->uc_mcontext;
++        ctx.uc_mcontext.mc_r8 = regs.mc_r8;
++        ctx.uc_mcontext.mc_r9 = regs.mc_r9;
++        ctx.uc_mcontext.mc_r10 = regs.mc_r10;
++        ctx.uc_mcontext.mc_r11 = regs.mc_r11;
++        ctx.uc_mcontext.mc_r12 = regs.mc_r12;
++        ctx.uc_mcontext.mc_r13 = regs.mc_r13;
++        ctx.uc_mcontext.mc_r14 = regs.mc_r14;
++        ctx.uc_mcontext.mc_r15 = regs.mc_r15;
++        ctx.uc_mcontext.mc_rdi = regs.mc_rdi;
++        ctx.uc_mcontext.mc_rsi = regs.mc_rsi;
++        ctx.uc_mcontext.mc_rbp = regs.mc_rbp;
++        ctx.uc_mcontext.mc_rbx = regs.mc_rbx;
++        ctx.uc_mcontext.mc_rdx = regs.mc_rdx;
++        ctx.uc_mcontext.mc_rax = regs.mc_rax;
++        ctx.uc_mcontext.mc_rcx = regs.mc_rcx;
++        ctx.uc_mcontext.mc_rsp = regs.mc_rsp;
++        ctx.uc_mcontext.mc_fs = regs.mc_fs;
++        ctx.uc_mcontext.mc_gs = regs.mc_gs;
+ #else
+         const auto& regs = raw_context->uc_mcontext.gregs;
+         ctx.uc_mcontext.mc_r8 = regs[REG_R8];
+diff --git a/src/core/libraries/kernel/time.cpp b/src/core/libraries/kernel/time.cpp
+index 51f86e2c..65aad749 100644
+--- a/src/core/libraries/kernel/time.cpp
++++ b/src/core/libraries/kernel/time.cpp
+@@ -500,8 +500,10 @@ s32 PS4_SYSV_ABI sceKernelConvertUtcToLocaltime(time_t time, time_t* local_time,
+     if (dst_sec != nullptr) {
+         *dst_sec = res == TIME_ZONE_ID_DAYLIGHT ? -_dstbias : 0;
+     }
++#elif defined(__FreeBSD__)
++    // todo
+ #else
+-#ifdef __APPLE__
++#if defined(__APPLE__)
+     // std::chrono::current_zone() not available yet.
+     const auto* time_zone = date::current_zone();
+ #else
+diff --git a/src/core/libraries/network/net.cpp b/src/core/libraries/network/net.cpp
+index 97005813..6da1ffeb 100644
+--- a/src/core/libraries/network/net.cpp
++++ b/src/core/libraries/network/net.cpp
+@@ -655,11 +655,13 @@ int PS4_SYSV_ABI sceNetEpollControl(OrbisNetId epollid, OrbisNetEpollFlag op, Or
+ 
+         switch (file->type) {
+         case Core::FileSys::FileType::Socket: {
++#ifndef __FreeBSD__
+             epoll_event native_event = {.events = ConvertEpollEventsIn(event->events),
+                                         .data = {.fd = id}};
+             ASSERT(epoll_ctl(epoll->epoll_fd, EPOLL_CTL_ADD, *file->socket->Native(),
+                              &native_event) == 0);
+             epoll->events.emplace_back(id, *event);
++#endif
+             break;
+         }
+         case Core::FileSys::FileType::Resolver: {
+@@ -696,11 +698,13 @@ int PS4_SYSV_ABI sceNetEpollControl(OrbisNetId epollid, OrbisNetEpollFlag op, Or
+ 
+         switch (file->type) {
+         case Core::FileSys::FileType::Socket: {
++#ifndef __FreeBSD__
+             epoll_event native_event = {.events = ConvertEpollEventsIn(event->events),
+                                         .data = {.fd = id}};
+             ASSERT(epoll_ctl(epoll->epoll_fd, EPOLL_CTL_MOD, *file->socket->Native(),
+                              &native_event) == 0);
+             *it = {id, *event};
++#endif
+             break;
+         }
+         default:
+@@ -731,9 +735,11 @@ int PS4_SYSV_ABI sceNetEpollControl(OrbisNetId epollid, OrbisNetEpollFlag op, Or
+ 
+         switch (file->type) {
+         case Core::FileSys::FileType::Socket: {
++#ifndef __FreeBSD__
+             ASSERT(epoll_ctl(epoll->epoll_fd, EPOLL_CTL_DEL, *file->socket->Native(), nullptr) ==
+                    0);
+             epoll->events.erase(it);
++#endif
+             break;
+         }
+         case Core::FileSys::FileType::Resolver: {
+@@ -788,6 +794,9 @@ int PS4_SYSV_ABI sceNetEpollDestroy(OrbisNetId epollid) {
+ 
+ int PS4_SYSV_ABI sceNetEpollWait(OrbisNetId epollid, OrbisNetEpollEvent* events, int maxevents,
+                                  int timeout) {
++#ifdef __FreeBSD__
++    return 0;
++#else
+     auto file = FDTable::Instance()->GetEpoll(epollid);
+     if (!file) {
+         *sceNetErrnoLoc() = ORBIS_NET_EBADF;
+@@ -814,7 +823,6 @@ int PS4_SYSV_ABI sceNetEpollWait(OrbisNetId epollid, OrbisNetEpollEvent* events,
+     }
+ 
+     int i = 0;
+-
+     if (result < 0) {
+         LOG_ERROR(Lib_Net, "epoll_wait failed with {}", Common::GetLastErrorMsg());
+         switch (errno) {
+@@ -879,8 +887,8 @@ int PS4_SYSV_ABI sceNetEpollWait(OrbisNetId epollid, OrbisNetEpollEvent* events,
+             ++i;
+         }
+     }
+-
+     return i;
++#endif
+ }
+ 
+ int* PS4_SYSV_ABI sceNetErrnoLoc() {
+diff --git a/src/core/libraries/network/net_epoll.cpp b/src/core/libraries/network/net_epoll.cpp
+index e64c8ac6..4f1b521c 100644
+--- a/src/core/libraries/network/net_epoll.cpp
++++ b/src/core/libraries/network/net_epoll.cpp
+@@ -10,12 +10,14 @@ namespace Libraries::Net {
+ u32 ConvertEpollEventsIn(u32 orbis_events) {
+     u32 ret = 0;
+ 
++#ifndef __FreeBSD__
+     if ((orbis_events & ORBIS_NET_EPOLLIN) != 0) {
+         ret |= EPOLLIN;
+     }
+     if ((orbis_events & ORBIS_NET_EPOLLOUT) != 0) {
+         ret |= EPOLLOUT;
+     }
++#endif
+ 
+     return ret;
+ }
+@@ -23,6 +25,7 @@ u32 ConvertEpollEventsIn(u32 orbis_events) {
+ u32 ConvertEpollEventsOut(u32 epoll_events) {
+     u32 ret = 0;
+ 
++#ifndef __FreeBSD__
+     if ((epoll_events & EPOLLIN) != 0) {
+         ret |= ORBIS_NET_EPOLLIN;
+     }
+@@ -35,6 +38,7 @@ u32 ConvertEpollEventsOut(u32 epoll_events) {
+     if ((epoll_events & EPOLLHUP) != 0) {
+         ret |= ORBIS_NET_EPOLLHUP;
+     }
++#endif
+ 
+     return ret;
+ }
+diff --git a/src/core/libraries/network/net_epoll.h b/src/core/libraries/network/net_epoll.h
+index 37555484..d255f00b 100644
+--- a/src/core/libraries/network/net_epoll.h
++++ b/src/core/libraries/network/net_epoll.h
+@@ -16,7 +16,10 @@
+ 
+ #if defined(__linux__) || defined(__APPLE__)
+ #include <sys/epoll.h>
++#endif
++#if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__)
+ #include <unistd.h>
++int epoll_create1(int fd) { return 0; }
+ #endif
+ 
+ namespace Libraries::Net {
+@@ -82,4 +85,4 @@ private:
+     std::mutex m_mutex;
+ };
+ 
+-} // namespace Libraries::Net
+\ No newline at end of file
++} // namespace Libraries::Net
+diff --git a/src/core/libraries/network/net_util.cpp b/src/core/libraries/network/net_util.cpp
+index de47f7bc..fd0ed877 100644
+--- a/src/core/libraries/network/net_util.cpp
++++ b/src/core/libraries/network/net_util.cpp
+@@ -25,7 +25,7 @@ typedef int net_socket;
+ #include <net/if_dl.h>
+ #include <net/route.h>
+ #endif
+-#if __linux__
++#if defined(__linux__) || defined(__FreeBSD__)
+ #include <fstream>
+ #include <iostream>
+ #include <sstream>
+@@ -81,6 +81,8 @@ bool NetUtilInternal::RetrieveEthernetAddr() {
+         }
+         freeifaddrs(ifap);
+     }
++#elif defined(__FreeBSD__)
++    // todo
+ #else
+     ifreq ifr;
+     ifconf ifc;
+@@ -226,7 +228,8 @@ bool NetUtilInternal::RetrieveDefaultGateway() {
+     inet_ntop(AF_INET, gateAddr, str, sizeof(str));
+     this->default_gateway = str;
+     return true;
+-
++#elif defined(__FreeBSD__)
++    return true;
+ #else
+     std::ifstream route{"/proc/net/route"};
+     std::string line;
+@@ -398,4 +401,4 @@ int NetUtilInternal::ResolveHostname(const char* hostname, Libraries::Net::Orbis
+     return ret;
+ }
+ 
+-} // namespace NetUtil
+\ No newline at end of file
++} // namespace NetUtil

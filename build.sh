@@ -206,7 +206,59 @@ make_patches() {
     make_patches_single musl 593caa456309714402ca4cb77c3770f4c24da9da
     make_patches_single create-fself f2da6229684ce320f673c06fceac9c218f621788
     make_patches_single LibOrbisPkg 643477263b2644e0803e0f58b8726ea4e3f3b7d4
-    make_patches_single LibOrbisPkg 643477263b2644e0803e0f58b8726ea4e3f3b7d4
+}
+
+build_mesa() {
+    SRC_DIR="$WORK_PATH/mesa"
+    OBJ_DIR="$WORK_PATH/mesa-build"
+
+    # meson
+    MESON_CROSS_FILE="$PWD/x86_64-orbis-elf"
+    [ -f "$MESON_CROSS_FILE" ] || cat << EOF >"$MESON_CROSS_FILE"
+[binaries]
+c = 'clang'
+cpp = 'clang++'
+ar = 'ar'
+strip = 'strip'
+pkg-config = 'none'
+
+[built-in options]
+c_args = ['--sysroot=$OO_PS4_TOOLCHAIN', '-D__OPENORBIS__', '-D_LIBCPP_HAS_MUSL_LIBC=1', '-D_GNU_SOURCE=1', '--target=x86_64-pc-freebsd12-elf', '-mtune=btver2', '-march=btver2', '-funwind-tables', '-femulated-tls']
+c_link_args = ['-nostdlib', '-Wl,-melf_x86_64', '-Wl,-T$OO_PS4_TOOLCHAIN/link.x', '-Wl,--eh-frame-hdr', '-L$OO_PS4_TOOLCHAIN/lib', '-lc', '-lkernel', '-lSceUserService', '-lSceSysmodule', '-lSceNet', '-lSceLibcInternal']
+cpp_args = ['--sysroot=$OO_PS4_TOOLCHAIN', '-D__OPENORBIS__', '-D_LIBCPP_HAS_MUSL_LIBC=1', '-D_GNU_SOURCE=1', '--target=x86_64-pc-freebsd12-elf', '-mtune=btver2', '-march=btver2', '-funwind-tables', '-femulated-tls']
+cpp_link_args = ['-nostdlib', '-Wl,-melf_x86_64', '-Wl,-T$OO_PS4_TOOLCHAIN/link.x', '-Wl,--eh-frame-hdr', '-L$OO_PS4_TOOLCHAIN/lib', '-lc', '-lkernel', '-lc++', '-lSceUserService', '-lSceSysmodule', '-lSceNet', '-lSceLibcInternal']
+
+[host_machine]
+system = 'orbis'
+cpu_family = 'x86_64'
+cpu = 'x86_64'
+endian = 'little'
+EOF
+    mkdir -p "$OBJ_DIR"
+
+    [ -d "$SRC_DIR" ] || git clone --depth=1 -b mesa-20.2.0 https://gitlab.freedesktop.org/mesa/mesa "$SRC_DIR"
+    pushd "$SRC_DIR"
+    [ -f "$OBJ_DIR/compile_commands.json" ] || meson setup \
+        --prefix="$PREFIX" \
+        --cross-file "$MESON_CROSS_FILE" \
+        "$OBJ_DIR" \
+        -Ddri-drivers= \
+        -Ddri3=disabled \
+        -Degl=disabled \
+        -Dgallium-drivers=swrast \
+        -Dgles1=disabled \
+        -Dgles2=disabled \
+        -Dglx-direct=false \
+        -Dglx=disabled \
+        -Dosmesa=gallium \
+        -Dplatforms= \
+        -Dvulkan-drivers= \
+        -Dglx=disabled \
+        -Dshader-cache=disabled \
+        -Dbuildtype=release
+    meson compile -C "$OBJ_DIR"
+    meson install -C "$OBJ_DIR"
+    popd
 }
 
 #prepare_prefix
@@ -214,4 +266,5 @@ make_patches() {
 #build_llvm
 #build_tools
 #finish_prefix
-make_patches
+#make_patches
+build_mesa
