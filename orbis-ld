@@ -1,0 +1,2 @@
+#!/bin/sh
+ld.lld "$@" -L$(dirname $0)/prefix/lib -lc -lkernel -lc++ -lSceUserService -lSceSysmodule -lSceNet -lSceLibcInternal

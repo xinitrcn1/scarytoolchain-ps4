@@ -44,65 +44,65 @@ build_musl() {
 }
 
 build_llvm() {
-    # Build compiler-rt
-    cmake "$LLVM_ROOT/compiler-rt" -B "$WORK_PATH/llvm-build/compiler-rt" \
+    [ -f "$WORK_PATH/llvm-build/CMakeCache.txt" ] || cmake -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-        -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
-        -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
-        -DCMAKE_ASM_COMPILER="$CC" -DCMAKE_ASM_FLAGS="$CFLAGS -x assembler-with-cpp" \
-        -DLLVM_PATH="$LLVM_PATH" -DCOMPILER_RT_DEFAULT_TARGET_TRIPLE="$TARGET" \
-        -DCOMPILER_RT_BAREMETAL_BUILD=YES -DCOMPILER_RT_BUILD_BUILTINS=ON \
-        -DCOMPILER_RT_BUILD_CRT=OFF -DCOMPILER_RT_BUILD_SANITIZERS=OFF \
-        -DCOMPILER_RT_BUILD_XRAY=OFF -DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
-        -DCOMPILER_RT_BUILD_PROFILE=OFF -DCOMPILER_RT_STANDALONE_BUILD=ON
-    # Build libunwind
-    cmake "$LLVM_ROOT/libunwind" -B "$WORK_PATH/llvm-build/libunwind" \
-        -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-        -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
-        -DCMAKE_C_FLAGS="$CFLAGS -fcxx-exceptions" -DCMAKE_CXX_FLAGS="$CXXFLAGS -fcxx-exceptions" \
-        -DCMAKE_ASM_COMPILER="$CC" -DCMAKE_ASM_FLAGS="$CFLAGS -x assembler-with-cpp" \
-        -DLLVM_PATH="$LLVM_PATH" -DLIBUNWIND_USE_COMPILER_RT=YES \
-        -DLIBUNWIND_BUILD_32_BITS=NO -DLIBUNWIND_ENABLE_STATIC=ON \
-        -DLIBUNWIND_ENABLE_SHARED=OFF -DLIBUNWIND_IS_BAREMETAL=ON
-    # Build libcxxabi
-    cmake "$LLVM_ROOT/libcxxabi" -B "$WORK_PATH/llvm-build/libcxxabi" \
-        -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-        -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
-        -DCMAKE_C_FLAGS="$CFLAGS -D_GNU_SOURCE=1 -isysroot $PREFIX -isystem $LLVM_ROOT/libcxx/include -isystem $PREFIX/include -isystem $WORK_PATH/llvm-build/libcxx/include/c++/v1" \
-        -DCMAKE_CXX_FLAGS="$CXXFLAGS -D_GNU_SOURCE=1 -isysroot $PREFIX -isystem $LLVM_ROOT/libcxx/include -isystem $PREFIX/include -isystem $WORK_PATH/llvm-build/libcxx/include/c++/v1" \
-        -DCMAKE_ASM_COMPILER="$CC" -DCMAKE_ASM_FLAGS="$CFLAGS -x assembler-with-cpp" \
-        -DLLVM_PATH="$LLVM_PATH" -DLIBCXXABI_ENABLE_SHARED=NO \
-        -DLLVM_ENABLE_RUNTIMES="rt;libunwind" \
-        -DLIBCXXABI_ENABLE_STATIC=YES -DLIBCXXABI_ENABLE_EXCEPTIONS=YES \
-        -DLIBCXXABI_USE_COMPILER_RT=YES -DLIBCXXABI_USE_LLVM_UNWINDER=YES \
-        -DLIBCXXABI_LIBUNWIND_PATH="$LLVM_ROOT/libunwind" \
-        -DLIBCXXABI_LIBCXX_INCLUDES="$LLVM_ROOT/libcxx/include" \
-        -DLIBCXXABI_ENABLE_PIC=YES \
-        -DLIBCXXABI_ENABLE_THREADS=ON -DLIBCXXABI_HAS_PTHREAD_API=ON
-    # Build libcxx
-    cmake "$LLVM_ROOT/libcxx" -B "$WORK_PATH/llvm-build/libcxx" \
-        -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-        -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
-        -DCMAKE_C_FLAGS="$CFLAGS -D_LIBCPP_HAS_MUSL_LIBC=1 -D_GNU_SOURCE=1 -isysroot $PREFIX -isystem $PREFIX/include/c++/v1 -isystem $PREFIX/include" \
-        -DCMAKE_CXX_FLAGS="$CXXFLAGS -D_LIBCPP_HAS_MUSL_LIBC=1 -D_GNU_SOURCE=1 -isysroot $PREFIX -isystem $PREFIX/include -isystem $PREFIX/include/c++/v1" \
-        -DCMAKE_ASM_COMPILER="$CC" -DCMAKE_ASM_FLAGS="$CFLAGS -x assembler-with-cpp" \
-        -DLLVM_PATH="$LLVM_PATH" -DLIBCXX_ENABLE_RTTI=YES \
-        -DLIBCXX_HAS_MUSL_LIBC=YES -DLIBCXX_ENABLE_SHARED=NO \
-        -DLIBCXX_CXX_ABI=libcxxabi -DLIBCXX_CXX_ABI_INCLUDE_PATHS="$LLVM_ROOT/libcxxabi/include" \
-        -DLIBCXX_CXX_ABI_LIBRARY_PATH="$LLVM_ROOT/libcxxabi/build/lib"
-    
-    cmake --build "$WORK_PATH/llvm-build/compiler-rt" -- -j8
-    cmake --install "$WORK_PATH/llvm-build/compiler-rt"
+        -DLLVM_ENABLE_PROJECTS="lld;clang" \
+        -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi;compiler-rt;libunwind" \
+        -DLLVM_RUNTIME_TARGETS="$TARGET" \
+        -DLLVM_ENABLE_LIBCXX=ON \
+        -DRUNTIMES_${TARGET}_CMAKE_SYSROOT=${SYSROOT} \
+        -DRUNTIMES_${TARGET}_LIBCXXABI_ENABLE_STATIC=YES \
+        -DRUNTIMES_${TARGET}_LIBCXXABI_ENABLE_EXCEPTIONS=YES \
+        -DRUNTIMES_${TARGET}_LIBCXXABI_ENABLE_PIC=YES \
+        -DRUNTIMES_${TARGET}_LIBCXXABI_ENABLE_THREADS=ON \
+        -DRUNTIMES_${TARGET}_LIBCXXABI_HAS_PTHREAD_API=ON \
+        -DRUNTIMES_${TARGET}_LIBCXXABI_USE_COMPILER_RT=YES \
+        -DRUNTIMES_${TARGET}_LIBCXXABI_USE_LLVM_UNWINDER=YES \
+        -DRUNTIMES_${TARGET}_LIBCXX_ENABLE_RTTI=YES \
+        -DRUNTIMES_${TARGET}_LIBCXX_HAS_MUSL_LIBC=YES \
+        -DRUNTIMES_${TARGET}_LIBCXX_ENABLE_SHARED=NO \
+        -DRUNTIMES_${TARGET}_LIBUNWIND_BUILD_32_BITS=NO \
+        -DRUNTIMES_${TARGET}_LIBUNWIND_ENABLE_STATIC=ON \
+        -DRUNTIMES_${TARGET}_LIBUNWIND_ENABLE_SHARED=OFF \
+        -DRUNTIMES_${TARGET}_LIBUNWIND_IS_BAREMETAL=ON \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_BAREMETAL_BUILD=YES \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_BUILD_BUILTINS=ON \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_BUILD_CRT=OFF \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_BUILD_SANITIZERS=OFF \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_BUILD_XRAY=OFF \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_BUILD_LIBFUZZER=OFF \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_BUILD_PROFILE=OFF \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_STANDALONE_BUILD=ON \
+        -DRUNTIMES_${TARGET}_COMPILER_RT_DEFAULT_TARGET_TRIPLE="$TARGET" \
+        -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
+        -S llvm-project/llvm \
+        -B "$WORK_PATH/llvm-build"
+    cmake --build "$WORK_PATH/llvm-build" -- -j$NPROC
 
-    cmake --build "$WORK_PATH/llvm-build/libunwind" -- -j8
-    cmake --install "$WORK_PATH/llvm-build/libunwind"
+    # For things built with the toolchain
+    [ -f "$WORK_PATH/$TARGET-clang.cmake" ] || cat << EOF >"$WORK_PATH/$TARGET-clang.cmake"
+set(CMAKE_SYSROOT "$OO_PS4_TOOLCHAIN")
+set(CMAKE_SYSTEM_NAME "OpenOrbis")
 
-    # cmake --build "$WORK_PATH/llvm-build/libcxxabi" -- -j8
-    # cmake --install "$WORK_PATH/llvm-build/libcxxabi"
+set(CMAKE_C_COMPILER_TARGET $TARGET)
+set(CMAKE_CXX_COMPILER_TARGET $TARGET)
 
-    touch "$WORK_PATH/llvm-build/libcxx/include/c++/v1/libcxx.imp"
-    cmake --build "$WORK_PATH/llvm-build/libcxx" -- -j8
-    cmake --install "$WORK_PATH/llvm-build/libcxx"
+set(CMAKE_C_COMPILER $TARGET-clang)
+set(CMAKE_CXX_COMPILER $TARGET-clang++)
+set(CMALE_LINKER $TARGET-ld.lld)
+
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+
+set(HAVE_CXX_ATOMICS64_WITHOUT_LIB True)
+set(HAVE_CXX_ATOMICS_WITHOUT_LIB True)
+
+# TODO: Why does cmake not set this?
+set(CMAKE_SIZEOF_VOID_P 8)
+EOF
 }
 
 build_tools() {
@@ -201,11 +201,12 @@ EOF
 
 make_patches() {
     make_patches_single() {
-        git -C "$WORK_PATH/$1" format-patch $2 --stdout >"$WORK_PATH/patches/$1.patch"
+        git -C "$WORK_PATH/$1" format-patch $2..HEAD -o "$WORK_PATH/patches/$1"
     }
     make_patches_single musl 593caa456309714402ca4cb77c3770f4c24da9da
     make_patches_single create-fself f2da6229684ce320f673c06fceac9c218f621788
     make_patches_single LibOrbisPkg 643477263b2644e0803e0f58b8726ea4e3f3b7d4
+    make_patches_single llvm-project 87f0227cb60147a26a1eeb4fb06e3b505e9c7261
 }
 
 build_mesa() {
@@ -250,6 +251,7 @@ EOF
         -Dgles2=disabled \
         -Dglx-direct=false \
         -Dglx=disabled \
+        -Dshared-glapi=disabled \
         -Dosmesa=gallium \
         -Dplatforms= \
         -Dvulkan-drivers= \
@@ -267,4 +269,4 @@ EOF
 #build_tools
 #finish_prefix
 #make_patches
-build_mesa
+#build_mesa
