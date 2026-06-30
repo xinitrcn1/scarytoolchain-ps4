@@ -44,5 +44,5 @@ index 00000000..6f4ca28f
 +#define main _init_and_main
 +#include "crt1.c"
 -- 
-2.52.0
+2.53.0
 

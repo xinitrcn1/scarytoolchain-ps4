@@ -79,5 +79,5 @@ index 1b88ad39..ac23f271 100644
 -#define F_GETOWNER_UIDS 17
 +#define F_GETOWNER_UIDS 179 // missing in freebsd headers, set to invalid value
 -- 
-2.52.0
+2.53.0
 
